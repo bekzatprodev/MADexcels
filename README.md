@@ -1,5 +1,7 @@
 # MADexcels
 
+[![tests](https://github.com/bekzatprodev/MADexcels/actions/workflows/tests.yml/badge.svg)](https://github.com/bekzatprodev/MADexcels/actions/workflows/tests.yml)
+
 > **EN:** MADexcels infers a reproducible Python script that builds an Excel table from raw source files, given a finished example table. Offline, no AI models. Web UI and CLI are available in Russian, English and Kyrgyz (`--lang en`).
 
 Программа выводит сценарий построения Excel-таблицы по примерам. Ей дают сырые файлы и готовую таблицу-эталон. Она находит цепочку операций, которая превращает первое во второе, и сохраняет эту цепочку как Python-скрипт для новых данных.
