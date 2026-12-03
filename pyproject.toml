@@ -1,0 +1,33 @@
+[project]
+name = "madexcels"
+version = "0.1.0"
+description = "Вывод сценария построения Excel-таблиц по примерам"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{name = "Bekzat Daniel uulu"}]
+
+# Стиль кода: проверка и форматирование одной командой
+#   ruff check . --fix    — найти и исправить простые ошибки
+#   ruff format .         — привести оформление к единому виду
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["dist", "output", "logs", "scenarios"]   # scenarios/*.py — генерируются программой
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "E501",    # длинные строки допускаем (тексты сообщений по-русски)
+    "B008",    # вызовы в значениях по умолчанию
+    "B905",    # zip() без strict= — длины совпадают по построению
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]
+"madexcels/ops/runtime.py" = ["UP"]   # копируется в скрипты: оставляем совместимый синтаксис
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "real: тесты на реальных файлах из raw/ и examples/ (пропускаются, если файлов нет)",
+]

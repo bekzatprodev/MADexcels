@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Новая задача") }} — MADexcels{% endblock %}
+{% block body %}
+<h1>{{ _("Новая задача") }}</h1>
+<p class="sub">{{ _("Укажите готовую таблицу (эталон) и сырые файлы, из которых она построена. Файлы должны лежать в папках examples/ и raw/ — их можно загрузить на <a href=\"{url}\">главной</a>.", url=url_for('index')) }}</p>
+<form method="post" class="card">
+  <div class="field"><label>{{ _("Имя (латиницей)") }}</label>
+    <input type="text" name="name" value="{{ form.get('name', '') }}" placeholder="{{ _('например, cpi_monthly') }}" required pattern="[A-Za-z][A-Za-z0-9_]*"></div>
+  <div class="field"><label>{{ _("Описание") }}</label>
+    <input type="text" name="title" value="{{ form.get('title', '') }}" placeholder="{{ _('что это за таблица') }}" style="width:100%"></div>
+  <div class="field"><label>{{ _("Эталон") }}</label>
+    <select name="etalon" id="etalon">
+      <option value="">{{ _("— выберите —") }}</option>
+      {% for f in examples %}<option {{ 'selected' if form.get('etalon') == f }}>{{ f }}</option>{% endfor %}
+    </select>
+    <select name="sheet" id="sheet"><option value="">{{ _("первый лист") }}</option></select></div>
+  <div class="field"><label>{{ _("Сырые файлы") }}</label>
+    <div class="checks">
+      {% for f in raw %}<label><input type="checkbox" name="sources" value="{{ f }}" {{ 'checked' if f in chosen }}> {{ f }}</label>{% else %}<span class="muted">{{ _("папка raw/ пуста") }}</span>{% endfor %}
+    </div></div>
+  <div class="field"><label>{{ _("Как обновлять") }}</label>
+    <select name="update_mode">
+      <option value="rebuild">{{ _("строить заново из всех файлов") }}</option>
+      <option value="update">{{ _("обновлять по последнему файлу") }}</option>
+    </select>
+    <select name="latest"><option value="">{{ _("последний файл —") }}</option>{% for f in raw %}<option>{{ f }}</option>{% endfor %}</select></div>
+  <button class="btn">{{ _("Создать и найти источники") }}</button>
+</form>
+<script>
+const et = document.getElementById('etalon'), sh = document.getElementById('sheet');
+const FIRST_SHEET = {{ _("первый лист")|string|tojson }};
+async function loadSheets() {
+  sh.innerHTML = '';
+  const first = document.createElement('option'); first.value = ''; first.textContent = FIRST_SHEET; sh.appendChild(first);
+  if (!et.value) return;
+  const r = await fetch('{{ url_for("api_sheets") }}?file=' + encodeURIComponent(et.value));
+  for (const s of await r.json()) { const o = document.createElement('option'); o.value = o.textContent = s; sh.appendChild(o); }
+}
+et.addEventListener('change', loadSheets); loadSheets();
+</script>
+{% endblock %}

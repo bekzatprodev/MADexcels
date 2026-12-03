@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ sc.name }}: {{ _("сценарий") }} — MADexcels{% endblock %}
+{% block body %}
+{% with active=3, scenario_link=none %}{% include "_steps.html" %}{% endwith %}
+<div class="row" style="justify-content:space-between">
+  <h1>{{ sc.name }} <span class="muted small">{{ _("версия {v}", v=sc.version) }}</span></h1>
+  <div class="row">
+    <form method="post" action="{{ url_for('scenario_run', name=sc.name) }}" class="row">
+      {% if task and task.update_mode == 'update' %}
+        <select name="mode"><option value="update">{{ _("обновить по последнему файлу") }}</option><option value="rebuild">{{ _("построить заново") }}</option></select>
+      {% endif %}
+      <button class="btn">▶ {{ _("Запустить на текущих файлах") }}</button></form>
+    <a class="btn light" href="{{ url_for('scenario_download', name=sc.name, kind='py') }}">{{ _("Скачать .py") }}</a>
+    <a class="btn light" href="{{ url_for('scenario_download', name=sc.name, kind='json') }}">.json</a>
+  </div>
+</div>
+<p class="sub">{{ sc.title }}</p>
+
+<div class="card">
+  {% if rep is none %}
+    <span class="badge warn">{{ _("нет задачи с эталоном") }}</span> <span class="small">{{ _("— проверить не с чем.") }}</span>
+  {% else %}
+    <div class="row">{% if rep.ok %}<span class="badge ok">{{ _("совпадает с эталоном ✓") }}</span>{% else %}<span class="badge bad">{{ _("не совпадает") }}</span>{% endif %}
+      <span class="small muted">{{ _("примеров: {n}", n=rep.checks|length) }}</span></div>
+    {% for c in rep.checks %}
+      <p class="small" style="margin:8px 0 2px"><b>{{ _("Пример {n}", n=c.example_no + 1) }}</b> ({{ c.etalon }}): {{ c.error or c.comparison.summary() }}</p>
+      {% if c.comparison %}
+        {% for w in c.comparison.warnings %}<div class="small muted">{{ _("замечание:") }} {{ w }}</div>{% endfor %}
+        {% for r in c.comparison.missing_rows[:10] %}<div class="small">{{ _("нет строки эталона:") }} {{ r }}</div>{% endfor %}
+        {% for r in c.comparison.extra_rows[:10] %}<div class="small">{{ _("лишняя строка:") }} {{ r }}</div>{% endfor %}
+      {% endif %}
+      {% for s in summarize(c.flags) %}<div class="small"><span class="badge warn">{{ _("пометка") }}</span> {{ s }}</div>{% endfor %}
+    {% endfor %}
+    {% if proposal %}
+      <div class="card" style="margin-top:10px">
+        <b>{{ _("Расхождений немного ({n}).", n=proposal.params['values']|length) }}</b>
+        {{ _("Если в эталоне это ручные правки, их можно сохранить как исключения — такие строки получат пометку «ручное значение».") }}
+        <ul class="small">{% for v in proposal.params['values'] %}<li>{{ v.key|join(' | ') }}, «{{ v.column }}»: {{ _("эталон") }} {{ fmt(v.value) }} ({{ v.note }})</li>{% endfor %}</ul>
+        <form method="post" action="{{ url_for('scenario_exceptions', name=sc.name) }}"><button class="btn">{{ _("Принять как исключения") }}</button></form>
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+
+<h2>{{ _("Шаги") }}</h2>
+<ol class="steps">
+{% for no, s, text in steps %}
+  <li>
+    {{ text }}
+    {% if s.comment %}<div class="why">{{ _("Почему:") }} {{ s.comment }}</div>{% endif %}
+    <div class="row small" style="margin-top:4px"><a href="#" data-step="{{ no }}" class="peek">{{ _("показать промежуточную таблицу") }}</a></div>
+    <div class="preview" id="pv{{ no }}" hidden></div>
+  </li>
+{% endfor %}
+</ol>
+
+<h2>{{ _("Параметры") }}</h2>
+<div class="card small">
+  <table>{% for k, e in params.items() %}<tr><td><b>{{ k }}</b></td><td>{{ e.value }}</td><td class="muted">{{ e.comment }}</td></tr>{% endfor %}</table>
+  <p class="muted">{{ _("Параметры можно поменять в начале скачанного .py — скрипт работает без программы.") }}</p>
+</div>
+
+{% if table %}
+<h2>{{ _("Результат и сверка с эталоном (пример 1)") }}</h2>
+<p class="legend small"><span style="background:var(--ok-soft)">{{ _("точно") }}</span><span style="background:var(--warn-soft)">{{ _("в допуске") }}</span><span style="background:var(--bad-soft)">{{ _("расхождение (наведите — значение эталона)") }}</span></p>
+<div class="tablewrap"><table>
+  <tr>{% for c in table.cols %}<th>{{ c }}</th>{% endfor %}<th>{{ _("пометки") }}</th></tr>
+  {% for r in table.rows %}<tr>
+    {% for c in r.cells %}<td class="{{ c.st }}" {% if c.exp %}title="{{ _('эталон: {v}', v=c.exp) }}"{% endif %}>{{ c.v }}</td>{% endfor %}
+    <td>{% for m in r.marks %}<span class="badge warn">{{ _(m) }}</span> {% endfor %}</td>
+  </tr>{% endfor %}
+</table></div>
+{% endif %}
+
+<script>
+const T = {
+  show: {{ _("показать промежуточную таблицу")|string|tojson }},
+  hide: {{ _("скрыть")|string|tojson }},
+  running: {{ _("выполняю…")|string|tojson }},
+  shape: {{ _("{r} строк × {c} столбцов · {s} с")|string|tojson }},
+  code: {{ _("код шага")|string|tojson }},
+};
+document.querySelectorAll('a.peek').forEach(a => a.addEventListener('click', async ev => {
+  ev.preventDefault();
+  const no = a.dataset.step, box = document.getElementById('pv' + no);
+  if (!box.hidden) { box.hidden = true; a.textContent = T.show; return; }
+  box.hidden = false; box.textContent = T.running;
+  const r = await (await fetch('{{ url_for("api_step", name=sc.name, no=0) }}'.replace(/0$/, no))).json();
+  if (r.error) { box.textContent = r.error; return; }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let h = `<div class="small muted">${esc(T.shape.replace('{r}', r.shape[0]).replace('{c}', r.shape[1]).replace('{s}', r.seconds))}</div>`;
+  h += '<div class="tablewrap" style="max-height:300px"><table><tr>' + r.cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr>';
+  for (const row of r.rows) h += '<tr>' + row.map(v => `<td>${esc(v)}</td>`).join('') + '</tr>';
+  h += '</table></div>';
+  if (r.issues.length) h += '<div class="small">' + r.issues.map(i => '! ' + esc(i)).join('<br>') + '</div>';
+  h += `<details class="small"><summary>${esc(T.code)}</summary><pre class="code">${esc(r.code)}</pre></details>`;
+  box.innerHTML = h; a.textContent = T.hide;
+}));
+</script>
+{% endblock %}

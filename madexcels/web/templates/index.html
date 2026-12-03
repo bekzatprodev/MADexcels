@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Задачи") }} — MADexcels{% endblock %}
+{% block body %}
+{% with active=1, task=none, scenario_link=none %}{% include "_steps.html" %}{% endwith %}
+<h1>{{ _("Задачи") }}</h1>
+<p class="sub">{{ _("Задача — это эталонная таблица и сырые файлы, из которых она построена. Откройте задачу, чтобы программа нашла сценарий.") }}</p>
+
+<div class="grid">
+{% for t in items %}
+  <div class="card">
+    {% if t.error %}
+      <h3>{{ t.name }}</h3><p class="muted small">{{ _("не читается: {e}", e=t.error_text) }}</p>
+    {% else %}
+    <div class="row" style="justify-content:space-between">
+      <h3><a href="{{ url_for('task_page', name=t.name) }}">{{ t.name }}</a></h3>
+      {% if t.log %}
+        {% if t.log.ok %}<span class="badge ok">{{ _("проверен ✓") }}</span>{% else %}<span class="badge bad">{{ _("не совпадает") }}</span>{% endif %}
+      {% elif t.has_scenario %}<span class="badge">{{ _("сценарий есть") }}</span>
+      {% else %}<span class="badge warn">{{ _("нет сценария") }}</span>{% endif %}
+    </div>
+    <p class="small" style="margin:0 0 8px">{{ t.title }}</p>
+    {% for e in t.examples %}
+      <div class="small muted">{{ _("эталон:") }} {{ e.file }}{% if e.sheet %} («{{ e.sheet }}»){% endif %}<br>{{ _("из:") }} {{ e.sources|join(', ') }}</div>
+    {% endfor %}
+    <div class="row" style="margin-top:10px">
+      <a class="btn light" href="{{ url_for('task_page', name=t.name) }}">{{ _("Источники") }}</a>
+      {% if t.has_scenario %}<a class="btn light" href="{{ url_for('scenario_page', name=t.name) }}">{{ _("Сценарий v{v}", v=t.version) }}</a>{% endif %}
+      <span class="small muted">{{ _("обновление по последнему файлу") if t.mode == 'update' else _("строится заново") }}</span>
+    </div>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="card">{{ _("Задач пока нет.") }} <a href="{{ url_for('task_new') }}">{{ _("Создайте первую") }}</a>.</div>
+{% endfor %}
+</div>
+
+{% if others %}
+<h2>{{ _("Другие сценарии") }}</h2>
+<div class="row">{% for n in others %}<a class="btn light" href="{{ url_for('scenario_page', name=n) }}">{{ n }}</a>{% endfor %}</div>
+{% endif %}
+
+<h2>{{ _("Файлы") }}</h2>
+<div class="grid">
+  <div class="card">
+    <h3>raw/ — {{ _("сырые данные") }}</h3>
+    <div class="small muted">{{ raw|join(', ') or _("пусто") }}</div>
+    <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="row" style="margin-top:8px">
+      <input type="hidden" name="kind" value="raw"><input type="file" name="files" multiple accept=".xls,.xlsx,.xlsm,.csv">
+      <button class="btn light">{{ _("Загрузить") }}</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3>examples/ — {{ _("эталоны") }}</h3>
+    <div class="small muted">{{ examples|join(', ') or _("пусто") }}</div>
+    <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="row" style="margin-top:8px">
+      <input type="hidden" name="kind" value="examples"><input type="file" name="files" multiple accept=".xls,.xlsx,.xlsm,.csv">
+      <button class="btn light">{{ _("Загрузить") }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}MADexcels{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header><div class="in">
+  <a class="logo" href="{{ url_for('index') }}">MADexcels</a>
+  <nav>
+    <a href="{{ url_for('index') }}">{{ _("Задачи") }}</a>
+    <a href="{{ url_for('task_new') }}">{{ _("Новая задача") }}</a>
+    <a href="{{ url_for('dictionary_page') }}">{{ _("Словарь") }}</a>
+    <span class="langs">{% for code, title in LANGS.items() %}{% if code == lang %}<b title="{{ title }}">{{ LANG_SHORT[code] }}</b>{% else %}<a href="{{ url_for('set_lang', code=code) }}" title="{{ title }}">{{ LANG_SHORT[code] }}</a>{% endif %}{% endfor %}</span>
+  </nav>
+</div></header>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in messages %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# Для разработчиков: всё из requirements.txt плюс тесты и проверка стиля
+-r requirements.txt
+pytest>=7.0
+ruff>=0.6

@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Результаты и журналы — создаются программой
+output/
+logs/
+
+# Архивы для передачи и резервные копии
+dist/
+
+# Служебные файлы macOS и Excel
+.DS_Store
+~$*
+
+# Данные пользователя в репозиторий не попадают: остаются только пустые папки
+raw/*
+examples/*
+tasks/*
+scenarios/*
+tests/real/
+!raw/.gitkeep
+!examples/.gitkeep
+!tasks/.gitkeep
+!scenarios/.gitkeep
+
+# Документы Word хранятся вне репозитория
+*.docx

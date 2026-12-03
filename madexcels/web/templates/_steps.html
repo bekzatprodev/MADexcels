@@ -1,0 +1,10 @@
+{# Навигация по шагам работы: active — номер текущего шага (1–4) #}
+<div class="steps-nav">
+  {%- if active == 1 %}<b>{{ _("1. Задача") }}</b>{% else %}<a href="{{ url_for('index') }}">{{ _("1. Задача") }}</a>{% endif -%}
+  <span class="sep">→</span>
+  {%- if active == 2 %}<b>{{ _("2. Источники") }}</b>{% elif task %}<a href="{{ url_for('task_page', name=task.name) }}">{{ _("2. Источники") }}</a>{% else %}{{ _("2. Источники") }}{% endif -%}
+  <span class="sep">→</span>
+  {%- if active == 3 %}<b>{{ _("3. Сценарий") }}</b>{% elif scenario_link %}<a href="{{ scenario_link }}">{{ _("3. Сценарий") }}</a>{% else %}{{ _("3. Сценарий") }}{% endif -%}
+  <span class="sep">→</span>
+  {%- if active == 4 %}<b>{{ _("4. Запуск") }}</b>{% else %}{{ _("4. Запуск") }}{% endif -%}
+</div>

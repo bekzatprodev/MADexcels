@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ task.name }}: {{ _("источники") }} — MADexcels{% endblock %}
+{% block body %}
+{% set M = {"formula": _("по формуле"), "exact": _("точное совпадение"), "round": _("после округления"),
+            "scale": _("после пересчёта масштаба"), "spread": _("значение месяца на каждый день"), "aggregate": _("агрегация"),
+            "calc": _("вычисление"), "name": _("по названию")} %}
+{% with active=2, scenario_link=url_for('scenario_page', name=task.name) if saved else none %}{% include "_steps.html" %}{% endwith %}
+<h1>{{ task.name }}</h1>
+<p class="sub">{{ task.title }}</p>
+
+<div class="card small">
+  {{ _("Эталон:") }} <b>{{ rep.target.file.split('/')[-1] }}</b>, {{ _("лист «{s}» — {n} строк", s=rep.target.sheet, n=rep.target.n) }};
+  {{ _("подписи строк:") }} {{ rep.target.dims|join(', ') or '—' }}; {{ _("показатели:") }} {{ rep.target.measures|join(', ') }};
+  {{ _("период строк:") }} {{ {'month': _("месяц"), 'day': _("день"), 'year': _("год"), 'quarter': _("квартал")}.get(rep.target.granularity, _("нет")) }}.<br>
+  {{ _("Сырые файлы:") }} {{ sources|join(', ') }}.
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <h3>{{ _("Черновик сценария") }}{% if draft.shape %} <span class="muted small">— {{ draft.shape }}</span>{% endif %}</h3>
+    {% if draft.ok %}<span class="badge ok">{{ _("совпадает с эталоном ✓") }}</span>
+    {% elif draft.scenario %}<span class="badge bad">{{ _("не совпадает") }}</span>
+    {% else %}<span class="badge warn">{{ _("не собран") }}</span>{% endif %}
+  </div>
+  {% if draft_steps %}
+    <ol class="steps">
+      {% for no, text, why in draft_steps %}<li>{{ text }}{% if why %}<div class="why">{{ _("Почему:") }} {{ why }}</div>{% endif %}</li>{% endfor %}
+    </ol>
+  {% endif %}
+  {% if draft.verify %}
+    {% for c in draft.verify.checks %}
+      <p class="small">{{ _("Пример {n}:", n=c.example_no + 1) }} {{ c.error or c.comparison.summary() }}</p>
+    {% endfor %}
+  {% endif %}
+  {% for a in draft.attempts %}<p class="small muted">{{ a }}</p>{% endfor %}
+  {% for n in draft.notes %}<p class="small">{{ n }}</p>{% endfor %}
+  {% if draft.reason %}<p class="small">{{ draft.reason }}</p>{% endif %}
+  <div class="row">
+    {% if draft.ok %}
+      <form method="post" action="{{ url_for('task_save', name=task.name) }}"><button class="btn">{{ _("Сохранить сценарий (новая версия)") if saved else _("Сохранить сценарий") }}</button></form>
+    {% endif %}
+    {% if saved %}<a class="btn light" href="{{ url_for('scenario_page', name=task.name) }}">{{ _("Открыть сохранённый сценарий") }}</a>{% endif %}
+  </div>
+</div>
+
+{% if rep.labeled %}
+<div class="card small">
+  <b>{{ _("Общее правило.") }}</b> {{ rep.labeled.explanation }}
+  {% for a in rep.labeled.alternatives %}<div class="muted">{{ _("Альтернатива:") }} {{ a }}</div>{% endfor %}
+</div>
+{% endif %}
+{% for n in rep.notes %}<div class="flash {{ '' if n in rep.info else 'error' }}">{{ n }}</div>{% endfor %}
+
+<form method="post" action="{{ url_for('task_decide', name=task.name) }}">
+<h2>{{ _("Откуда взят каждый столбец эталона") }}</h2>
+<p class="sub small">{{ _("Каждый вариант показан как путь: <b>откуда</b> (файл › лист › ячейки) » <b>что сделано</b> » <b>куда</b> в эталоне. Первым стоит самый надёжный вариант. Если программа ошиблась — выберите другой и нажмите «Применить выбор»; выбор сохранится в задаче.") }}</p>
+<div class="grid wide">
+{% for col, cr in rep.columns.items() %}
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h3>«{{ col }}»</h3>
+      {% if cr.best and not cr.best.needs_confirmation %}<span class="badge ok">{{ M.get(cr.best.method, cr.best.method) }}</span>
+      {% elif cr.best %}<span class="badge warn">{{ _("требует подтверждения") }}</span>
+      {% else %}<span class="badge bad">{{ _("не найден") }}</span>{% endif %}
+    </div>
+    {% for h in cr.hypotheses[:4] %}
+      <label class="opt {{ 'first' if loop.first }}">
+        <input type="radio" name="choice::{{ col }}" value="{{ loop.index0 }}" {{ 'checked' if loop.first }}>
+        <span class="conf">{{ (h.confidence * 100)|round|int }}%</span>
+        {{ M.get(h.method, h.method) }}{% if h.total %} · {{ h.matched }}/{{ h.total }}{% endif %}
+        {% if h.params.get('chosen_by_user') %}<span class="badge">{{ _("ваш выбор") }}</span>{% endif %}
+        {% if h.needs_confirmation %}<span class="badge warn">{{ _("требует подтверждения") }}</span>{% endif %}
+        {% if h.flow %}
+        <div class="flow">
+          <span class="ep src">{% for e in h.flow.src %}<span class="ep-item"><b>{{ e.file }}</b> › {{ e.sheet }} › <code>{{ e.cells }}</code></span>{% else %}<span class="muted">—</span>{% endfor %}</span>
+          <span class="arrow">»</span>
+          <span class="ops">{% for o in h.flow.ops %}{% if not loop.first %}<span class="then">→</span>{% endif %}<span class="op">{{ o }}</span>{% endfor %}</span>
+          <span class="arrow">»</span>
+          <span class="ep dst"><span class="ep-item"><b>{{ h.flow.dst.file }}</b> › {{ h.flow.dst.sheet }} › <code>{{ h.flow.dst.cells }}</code></span></span>
+        </div>
+        {% endif %}
+        <details class="why"><summary>{{ _("подробнее") }}</summary>{{ h.explanation }}</details>
+      </label>
+    {% else %}
+      <p class="muted small">{{ _("Источник не найден. Проверьте, что выбраны нужные сырые файлы.") }}</p>
+    {% endfor %}
+  </div>
+{% endfor %}
+</div>
+
+<details class="card">
+  <summary>{{ _("Исключить из рассмотрения файлы, листы или столбцы") }}</summary>
+  <p class="small muted">{{ _("Например, служебный лист или столбец эталона, который заполняется вручную.") }}</p>
+  <div class="field"><b class="small">{{ _("Столбцы эталона") }}</b>
+    <div class="checks">{% for col in rep.target.measures + task.exclude.get('columns', []) %}
+      <label><input type="checkbox" name="exclude_column" value="{{ col }}" {{ 'checked' if col in task.exclude.get('columns', []) }}> {{ col }}</label>{% endfor %}</div></div>
+  <div class="field"><b class="small">{{ _("Файлы") }}</b>
+    <div class="checks">{% for s in sources %}
+      <label><input type="checkbox" name="exclude_file" value="{{ s }}" {{ 'checked' if s in task.exclude.get('files', []) }}> {{ s }}</label>{% endfor %}</div></div>
+  {% for fname, names in sheets.items() %}
+  <div class="field"><b class="small">{{ _("Листы файла {f} ({n})", f=fname, n=names|length) }}</b>
+    <div class="checks small">{% for sh in names %}
+      <label><input type="checkbox" name="exclude_sheet" value="{{ sh }}" {{ 'checked' if sh in task.exclude.get('sheets', []) }}> {{ sh }}</label>{% endfor %}</div></div>
+  {% endfor %}
+</details>
+<button class="btn">{{ _("Применить выбор") }}</button>
+</form>
+{% endblock %}

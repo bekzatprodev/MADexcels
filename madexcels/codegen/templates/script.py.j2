@@ -1,0 +1,81 @@
+# -*- coding: utf-8 -*-
+r"""{{ sc.title or sc.name }}
+
+Сценарий «{{ sc.name }}», версия {{ sc.version }}.
+Сгенерирован программой MADexcels {{ version }} — {{ generated }}.
+Скрипт самостоятельный: нужны только pandas, numpy, openpyxl (и xlrd для файлов .xls).
+
+Запуск из папки проекта или откуда угодно:
+    python {{ filename }}
+
+Шаги:
+{% for no, text in steps %}
+  {{ no }}. {{ text }}
+{% endfor %}
+"""
+
+{{ imports }}
+
+# ============================================================================
+# Параметры (их можно менять)
+# ============================================================================
+
+# Папка проекта: скрипт лежит в scenarios/, данные — в raw/, результат — в output/.
+BASE = Path(__file__).resolve().parent.parent
+{% for p in params %}
+{{ p.name }} = {{ p.value }}{% if p.comment %}  # {{ p.comment }}{% endif %}
+
+{% endfor %}
+
+
+def load():
+    """Чтение исходных файлов."""
+{% for block in load_blocks %}
+{% for line in block %}
+    {{ line }}
+{% endfor %}
+
+{% endfor %}
+    return {
+{% for name in load_outputs %}
+        {{ name|tojson }}: {{ name }},
+{% endfor %}
+    }
+
+
+def transform(tables):
+    """Преобразования: из прочитанных таблиц в итоговую."""
+{% for name in load_outputs %}
+    {{ name }} = tables[{{ name|tojson }}]
+{% endfor %}
+
+{% for block in transform_blocks %}
+{% for line in block %}
+    {{ line }}
+{% endfor %}
+
+{% endfor %}
+    return {{ result }}
+
+
+def save(result, path=None):
+    """Запись результата в Excel (строки с пометками качества — на отдельный лист «Пометки»)."""
+    path = save_excel(result, path or OUTPUT)
+    print(f"Готово: {path} — строк: {len(result)}")
+    return path
+
+
+# ============================================================================
+# Вспомогательные функции (скопированы из библиотеки операций MADexcels)
+# ============================================================================
+
+{{ constants }}
+
+
+{% for src in helpers %}
+{{ src }}
+
+
+{% endfor %}
+if __name__ == "__main__":
+    save(transform(load()))

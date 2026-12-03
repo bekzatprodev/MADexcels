@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Словарь") }} — MADexcels{% endblock %}
+{% block body %}
+<h1>{{ _("Словарь") }}</h1>
+<p class="sub">{{ _("Что программа знает о данных и какие операции добавлены вручную. Всё хранится в папке <code>{folder}</code>.", folder=folder) }}</p>
+
+<h2>{{ _("Знания о данных") }}</h2>
+<p class="small">{{ _("Дополняйте таблицы и нажмите «Сохранить». Пустые строки не сохраняются; чтобы удалить строку, отметьте «удалить». Знания записываются в <code>{file}</code> — его можно открыть и править в Excel, страница подхватит изменения.", file=path.name) }}
+  <a href="{{ url_for('dictionary_download') }}">{{ _("Скачать {file}", file=path.name) }}</a>.</p>
+{% for e in errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+
+<form method="post" action="{{ url_for('dictionary_save') }}">
+<div class="kgrid">
+{% for sheet, t in tables.items() %}{% set si = loop.index0 %}
+  <div class="card">
+    <h3>{{ sheet }}{% if lang != 'ru' and _(sheet) != sheet %} <span class="muted small">— {{ _(sheet) }}</span>{% endif %}</h3>
+    <p class="small muted">{{ _(t.help) }}</p>
+    <input type="hidden" name="n_{{ si }}" value="{{ t.rows|length }}">
+    <table class="ktable">
+      <tr>{% for c in t.cols %}<th>{{ _(c) }}</th>{% endfor %}<th class="del">{{ _("удалить") }}</th></tr>
+      {% for r in t.rows %}{% set ri = loop.index0 %}
+      <tr>
+        {% for v in r %}<td><input type="text" name="c_{{ si }}_{{ ri }}_{{ loop.index0 }}" value="{{ fmt_cell(v) }}"></td>{% endfor %}
+        <td class="del">{% if r|select|list %}<input type="checkbox" name="del_{{ si }}_{{ ri }}" title="{{ _('удалить строку') }}">{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+{% endfor %}
+</div>
+<button class="btn">{{ _("Сохранить и применить") }}</button>
+</form>
+
+<h2>{{ _("Операции из словаря") }}</h2>
+<p class="small">{{ _("Каждая операция — файл <code>dictionary/*.py</code>. Чтобы добавить новую, скопируйте <code>dictionary/_шаблон.py</code> в новый файл, впишите функцию и перезапустите программу. Подробно — в README, раздел «Свой словарь паттернов».") }}</p>
+{% for e in plugin_errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+{% for p in plugins %}
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h3>{{ p.title }} <span class="muted small">— {{ p.name }}, {{ _("файл") }} {{ p.file }}</span></h3>
+      {% if p.ok %}<span class="badge ok">{{ _("пример ✓") }}</span>{% else %}<span class="badge bad">{{ _("пример ✗") }}</span>{% endif %}
+    </div>
+    <p class="small">{{ _("Параметры:") }} {% for n, d in p.params.items() %}<code>{{ n }}</code> — {{ d }}{% if not loop.last %}; {% endif %}{% endfor %}</p>
+    <p class="small">{{ p.msg }}. {% if p.propose %}{{ _("Перебор (A*) предлагает эту операцию сам.") }}{% else %}{{ _("Только для сценариев, записанных вручную (нет правила propose).") }}{% endif %}</p>
+  </div>
+{% else %}
+  <p class="muted small">{{ _("Своих операций пока нет.") }}</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ sc.name }}: {{ _("запуск") }} — MADexcels{% endblock %}
+{% block body %}
+{% with active=4, scenario_link=url_for('scenario_page', name=sc.name) %}{% include "_steps.html" %}{% endwith %}
+<h1>{{ _("Запуск:") }} {{ sc.name }} <span class="muted small">{{ _("версия {v}", v=sc.version) }} · {{ _("обновление по последнему файлу") if mode == 'update' else _("построение заново") }}</span></h1>
+
+<div class="card">
+  {% if rep.stopped %}
+    {% if rep.pre|selectattr('code', 'equalto', 'file_missing')|list %}
+    <div class="row"><span class="badge bad">{{ _("остановлено") }}</span> <b>{{ _("Не найдены нужные файлы — положите их в папку raw/ с теми же именами.") }}</b></div>
+    {% else %}
+    <div class="row"><span class="badge bad">{{ _("остановлено") }}</span> <b>{{ _("Данные изменились — результат был бы неверным, поэтому запуск остановлен.") }}</b></div>
+    {% endif %}
+  {% else %}
+    <div class="row"><span class="badge ok">{{ _("готово") }}</span> {{ _("строк: {n}", n=rep.result|length) }} · {{ _("файл") }} <b>output/{{ out }}</b>
+      <a class="btn" href="{{ url_for('output_file', fname=out) }}">{{ _("Скачать Excel") }}</a></div>
+  {% endif %}
+  <div class="small muted" style="margin-top:6px">
+    {% for k, v in rep.files.items() %}{{ k }} = {{ v }}<br>{% endfor %}
+    {% for n in rep.notes %}· {{ n }}<br>{% endfor %}
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h3>{{ _("Проверки до запуска") }}</h3>
+    {% for c in rep.pre %}<div class="small" style="margin:4px 0"><span class="badge {{ {'error':'bad','warning':'warn','info':''}[c.level] }}">{{ _(LEVEL_TEXT[c.level]) }}</span> {{ c.message }}</div>
+    {% else %}<div class="small"><span class="badge ok">{{ _("всё как раньше") }}</span> {{ _("листы, столбцы, типы, категории и периоды не изменились") }}</div>{% endfor %}
+  </div>
+  <div class="card">
+    <h3>{{ _("Проверки после запуска") }}</h3>
+    {% if rep.stopped %}<div class="small muted">{{ _("не выполнялись") }}</div>{% endif %}
+    {% for c in rep.post %}<div class="small" style="margin:4px 0"><span class="badge {{ {'error':'bad','warning':'warn','info':''}[c.level] }}">{{ _(LEVEL_TEXT[c.level]) }}</span> {{ c.message }}</div>
+    {% else %}{% if not rep.stopped %}<div class="small"><span class="badge ok">{{ _("замечаний нет") }}</span></div>{% endif %}{% endfor %}
+    {% for f in rep.flags %}<div class="small" style="margin:4px 0"><span class="badge warn">{{ _("пометка") }}</span> {{ f }}</div>{% endfor %}
+  </div>
+</div>
+
+{% if rep.stopped %}
+<div class="card">
+  <b>{{ _("Что можно сделать") }}</b>
+  <ul class="small">
+    <li>{{ _("Проверить и исправить сырые файлы, затем запустить снова.") }}</li>
+    <li>{{ _("Если изменение ожидаемое (например, источник поменял оформление, а сценарий по-прежнему подходит) — принять новую структуру как эталонную.") }}</li>
+    <li>{{ _("Запустить принудительно — результат получит отметку в журнале.") }}</li>
+  </ul>
+  <div class="row">
+    <form method="post" action="{{ url_for('scenario_baseline', name=sc.name) }}"><button class="btn light">{{ _("Принять новую структуру") }}</button></form>
+    <form method="post" action="{{ url_for('scenario_run', name=sc.name) }}"><input type="hidden" name="force" value="1"><input type="hidden" name="mode" value="{{ mode }}"><button class="btn light">{{ _("Запустить всё равно") }}</button></form>
+  </div>
+</div>
+{% endif %}
+
+{% if rows %}
+<div class="tablewrap"><table>
+  <tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
+  {% for r in rows %}<tr>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}
+</table></div>
+{% endif %}
+{% if log %}<p class="small muted">{{ _("Журнал запуска:") }} logs/{{ log }}</p>{% endif %}
+{% endblock %}
