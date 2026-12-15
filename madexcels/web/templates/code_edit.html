@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Править код") }}: {{ sc.title or sc.name }} — MADexcels{% endblock %}
+{% block body %}
+<p class="small"><a href="{{ url_for('code_page', name=sc.name) }}">← {{ sc.title or sc.name }}</a></p>
+<h1>{{ _("Править код") }} <span class="muted small">{{ sc.name }} · {{ _("версия {v}", v=sc.version) }}</span></h1>
+<p class="sub">{{ _("Поправьте код справа сами или попросите ИИ: скопируйте промпт слева — в нём уже текущий код{err}, — допишите, что изменить, и вставьте ответ ИИ целиком вместо кода справа.", err=_(" и последняя ошибка") if error else "") }}</p>
+
+<div class="two-pane">
+  <section class="card pane">
+    <div class="pane-head"><span class="step">1</span><h3>{{ _("Промпт для исправления") }}</h3></div>
+    <textarea class="prompt" id="prompt-text" readonly>{{ prompt }}</textarea>
+    <div class="row" style="margin-top:8px">
+      <button type="button" class="btn light" id="copy">{{ _("Скопировать промпт") }}</button>
+      <span class="small muted" id="copied"></span>
+    </div>
+  </section>
+  <section class="card pane">
+    <div class="pane-head"><span class="step">2</span><h3>{{ _("Код") }}</h3></div>
+    <form method="post" action="{{ url_for('code_save', name=sc.name) }}">
+      <textarea class="code" name="code" id="code-text" spellcheck="false" autocapitalize="off" autocomplete="off">{{ sc.code }}</textarea>
+      {% for p in problems %}<div class="flash error" style="margin-top:8px">{{ p }}</div>{% endfor %}
+      <div class="row" style="margin-top:10px">
+        <button class="btn" name="then" value="run">▶ {{ _("Сохранить и запустить") }}</button>
+        <a class="btn light" href="{{ url_for('code_page', name=sc.name) }}">{{ _("Отмена") }}</a>
+      </div>
+    </form>
+  </section>
+</div>
+
+<script>
+{# Tab в редакторе вставляет 4 пробела; Ctrl/Cmd+Enter — сохранить и запустить #}
+const ed = document.getElementById('code-text');
+ed.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); ed.setRangeText('    ', ed.selectionStart, ed.selectionEnd, 'end'); }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); document.querySelector('button[value=run]').click(); }
+});
+document.getElementById('copy').addEventListener('click', async () => {
+  const ta = document.getElementById('prompt-text');
+  try { await navigator.clipboard.writeText(ta.value); } catch (_e) { ta.select(); document.execCommand('copy'); }
+  document.getElementById('copied').textContent = {{ _("скопировано ✓")|string|tojson }};
+});
+</script>
+{% endblock %}

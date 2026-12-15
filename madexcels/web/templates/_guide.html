@@ -1,0 +1,46 @@
+{# Кликабельный туториал: шаги по одному, кнопки «Назад/Далее», точки-номера. Без JS видны все шаги. #}
+{% macro guide(g, open=true) %}
+<details class="card guide" data-guide="{{ g.key }}" {{ 'open' if open }}>
+  <summary><span class="guide-ico">?</span> <b>{{ _(g.title) }}</b> <span class="muted small">— {{ _(g.lead) }}</span></summary>
+  <div class="stepper">
+    <ol class="dots">{% for s in g.steps %}<li><button type="button" data-go="{{ loop.index0 }}" title="{{ _(s.title) }}">{{ loop.index }}</button></li>{% endfor %}</ol>
+    {% for s in g.steps %}
+    <div class="gstep" data-i="{{ loop.index0 }}">
+      <div class="small muted">{{ _("Шаг {i} из {n}", i=loop.index, n=g.steps|length) }}</div>
+      <h4>{{ _(s.title) }}</h4>
+      <p>{{ _(s.text) }}</p>
+      {% if s.sample %}<pre class="sample">{{ _(s.sample) }}</pre>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="row guide-nav">
+      <button type="button" class="btn light" data-prev>← {{ _("Назад") }}</button>
+      <button type="button" class="btn" data-next>{{ _("Далее") }} →</button>
+      <a class="small" href="{{ url_for('guide_page', topic=g.key) }}" target="_blank">{{ _("Открыть целиком / PDF") }}</a>
+    </div>
+  </div>
+</details>
+{% endmacro %}
+
+{% macro guide_script() %}
+<script>
+{# переключение шагов; свёрнутость туториала запоминается в браузере #}
+document.querySelectorAll('details.guide').forEach((box) => {
+  const steps = box.querySelectorAll('.gstep'), dots = box.querySelectorAll('[data-go]');
+  const prev = box.querySelector('[data-prev]'), next = box.querySelector('[data-next]');
+  let cur = 0;
+  const show = (i) => {
+    cur = Math.max(0, Math.min(steps.length - 1, i));
+    steps.forEach((s, k) => { s.hidden = k !== cur; });
+    dots.forEach((d, k) => { d.classList.toggle('on', k === cur); d.classList.toggle('seen', k < cur); });
+    prev.disabled = cur === 0; next.disabled = cur === steps.length - 1;
+  };
+  dots.forEach((d) => d.addEventListener('click', () => show(+d.dataset.go)));
+  prev.addEventListener('click', () => show(cur - 1));
+  next.addEventListener('click', () => show(cur + 1));
+  show(0);
+  const key = 'guide-closed-' + box.dataset.guide;
+  if (localStorage.getItem(key) === '1') box.open = false;
+  box.addEventListener('toggle', () => localStorage.setItem(key, box.open ? '0' : '1'));
+});
+</script>
+{% endmacro %}

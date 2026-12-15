@@ -22,11 +22,13 @@ raw/*
 examples/*
 tasks/*
 scenarios/*
+custom/*
 tests/real/
 !raw/.gitkeep
 !examples/.gitkeep
 !tasks/.gitkeep
 !scenarios/.gitkeep
+!custom/.gitkeep
 
 # Документы Word хранятся вне репозитория
 *.docx

@@ -2,14 +2,39 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 
+from .. import usercode
 from ..model import ExamplePair, Scenario, Task
 from ..reader.io import read_grids
+from .guides import GUIDES
 from .i18n import gettext as _
 from .state import DATA_EXT, NAME_RX, WebState
+
+
+def _when(t: datetime | None) -> str:
+    return t.strftime("%d.%m.%Y %H:%M") if t else ""
+
+
+def _file_dates(*files: Path) -> tuple[str, str]:
+    """Создание — по первому файлу (время рождения файла, где оно есть), правка — самая поздняя из файлов."""
+    files = tuple(f for f in files if f.exists())
+    if not files:
+        return "", ""
+    st0 = files[0].stat()
+    born = getattr(st0, "st_birthtime", None) or min(st0.st_ctime, st0.st_mtime)
+    edited = max(f.stat().st_mtime for f in files)
+    return _when(datetime.fromtimestamp(born)), _when(datetime.fromtimestamp(edited))
+
+
+def _iso(text: str) -> str:
+    try:
+        return _when(datetime.fromisoformat(text))
+    except ValueError:
+        return ""
 
 
 def register(app, st: WebState) -> None:
@@ -25,6 +50,7 @@ def register(app, st: WebState) -> None:
                 items.append({"name": f.stem, "title": "", "error": True, "error_text": str(e)})
                 continue
             sc = paths.scenarios / f"{t.name}.json"
+            created, edited = _file_dates(f, sc)
             items.append(
                 {
                     "name": t.name,
@@ -34,6 +60,8 @@ def register(app, st: WebState) -> None:
                     "has_scenario": sc.exists(),
                     "version": Scenario.load(sc).version if sc.exists() else None,
                     "log": st.last_log(t.name),
+                    "created": created,
+                    "edited": edited,
                 }
             )
         others = []
@@ -41,7 +69,13 @@ def register(app, st: WebState) -> None:
             names = {i["name"] for i in items}
             others = [p.stem for p in sorted(paths.scenarios.glob("*.json")) if p.stem not in names]
         return render_template(
-            "index.html", items=items, others=others, raw=st.files_in(paths.raw), examples=st.files_in(paths.examples)
+            "index.html",
+            items=items,
+            others=others,
+            code_items=[
+                {"sc": c, "created": _iso(c.created), "edited": _iso(c.updated)} for c in usercode.list_scenarios(paths)
+            ],
+            guides=[GUIDES["code"], GUIDES["examples"]],
         )
 
     @app.route("/tasks/new", methods=["GET", "POST"])
@@ -65,7 +99,12 @@ def register(app, st: WebState) -> None:
                 for e in errors:
                     flash(e, "error")
                 return render_template(
-                    "task_new.html", raw=raw, examples=examples, form=f, chosen=f.getlist("sources")
+                    "task_new.html",
+                    raw=raw,
+                    examples=examples,
+                    form=f,
+                    chosen=f.getlist("sources"),
+                    tutorial=GUIDES["examples"],
                 ), 400
             mode = f.get("update_mode", "rebuild")
             task = Task(
@@ -79,7 +118,9 @@ def register(app, st: WebState) -> None:
             task.save(paths.tasks / f"{name}.json")
             flash(_("Задача «{name}» создана. Ищу источники…", name=name), "ok")
             return redirect(url_for("task_page", name=name))
-        return render_template("task_new.html", raw=raw, examples=examples, form={}, chosen=[])
+        return render_template(
+            "task_new.html", raw=raw, examples=examples, form={}, chosen=[], tutorial=GUIDES["examples"]
+        )
 
     @app.post("/upload")
     def upload():
@@ -109,7 +150,9 @@ def register(app, st: WebState) -> None:
             saved.append(fname)
         if saved:
             flash(_("Загружено в {kind}/: {files}", kind=kind, files=", ".join(saved)), "ok")
-        return redirect(request.form.get("next") or url_for("index"))
+        nxt = request.form.get("next", "")
+        safe = nxt.startswith("/") and not nxt.startswith("//")  # только адреса этого же сайта
+        return redirect(nxt if safe else url_for("index"))
 
     @app.get("/api/sheets")
     def api_sheets():

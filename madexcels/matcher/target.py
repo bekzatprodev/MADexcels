@@ -93,7 +93,15 @@ def load_target(path: str | Path, sheet: str | None = None) -> TargetTable:
 
     # период строки — из индекса ячеек эталона (подписи строки + название листа)
     idx = build_cell_index([pf])
-    by_row = idx[idx.role == "value"].groupby("r")["period"].first()
+    vals = idx[idx.role == "value"]
+    by_row = vals.groupby("r")["period"].first()
+    # периоды в шапках столбцов (январь | февраль | март): у ячеек одной строки они разные —
+    # это период столбца, а не строки; строке оставляем только общее (год из названия листа и т. п.)
+    per_row = vals[vals.period.astype(bool)].groupby("r")["period"].agg(lambda x: sorted(set(x)))
+    for r, keys in per_row.items():
+        if len(keys) > 1:
+            common = keys[0].split("-")[0]
+            by_row[r] = common if common != "?" and all(k.split("-")[0] == common for k in keys) else ""
     periods = [by_row.get(r - 1, "") for r in frame[ROW_COL]]
     # год и номер месяца в отдельных столбцах (2024 | 1, 2, … 12): период строки — год-месяц
     kinds = {c.name: c.kind for c in prof.columns}

@@ -1,80 +1,103 @@
-"""Страница «Словарь»: знания о данных (Знания.xlsx) и свои операции из dictionary/."""
+"""Страница «Словарь» (вкладка «По примерам»): знания о данных одним списком правил.
+
+Правило читается как фраза: «в файлах встречается [текст] — это [вид] [значение]».
+Виды — листы Знания.xlsx (месяц, квартал, «нет данных», другое написание, множитель);
+хранение не меняется: файл можно по-прежнему открыть и править в Excel.
+"""
 
 from __future__ import annotations
-
-from pathlib import Path
 
 from flask import flash, redirect, render_template, request, send_file, url_for
 
 from .. import knowledge as kn
-from ..dictionary import LOAD_ERRORS, PLUGINS, check_example, default_folder
+from .guides import GUIDES
 from .i18n import gettext as _
 from .state import WebState
 
+KINDS = kn.RULE_KINDS
+SHEET_KIND = {sheet: kind for kind, (sheet, *_rest) in KINDS.items()}
+MONTHS = kn.MONTH_NAMES
+
+
+def _filled(r) -> bool:
+    return any(v is not None and str(v).strip() != "" for v in r)
+
+
+def _cell(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, float):
+        return f"{v:g}"
+    return str(v)
+
+
+def _current_rows() -> dict[str, list[list]]:
+    k = kn.load()  # файл могли поправить вручную — перечитываем
+    return {sheet: [list(r) for r in k.rows.get(sheet, []) if _filled(r)] for sheet in kn.SHEETS}
+
 
 def register(app, st: WebState) -> None:
-    @app.get("/dictionary")
-    def dictionary_page():
-        k = kn.load()  # файл могли поправить вручную — перечитываем
-        tables = {}
-        for sheet, cols in kn.SHEETS.items():
-            rows = [
-                list(r) + [None] * (len(cols) - len(r))
-                for r in k.rows.get(sheet, [])
-                if any(v is not None and str(v).strip() != "" for v in r)
-            ]
-            tables[sheet] = {
-                "cols": cols,
-                "rows": rows + [[None] * len(cols) for _ in range(5)],
-                "help": kn.HELP[sheet],
-            }
-        plugins = []
-        for name, pl in PLUGINS.items():
-            ok, msg = check_example(pl)
-            plugins.append(
-                {
-                    "name": name,
-                    "title": pl.title,
-                    "file": Path(pl.file).name,
-                    "ok": ok,
-                    "msg": msg,
-                    "propose": pl.proposer is not None,
-                    "params": {n: d for n, (d, _) in pl.params.items()},
-                }
-            )
-        return render_template(
-            "dictionary.html",
-            tables=tables,
-            errors=k.errors,
-            plugins=plugins,
-            plugin_errors=LOAD_ERRORS,
-            path=kn.knowledge_path(),
-            folder=default_folder(),
-            fmt_cell=lambda v: "" if v is None else (f"{v:g}" if isinstance(v, float) else str(v)),
-        )
-
-    @app.post("/dictionary")
-    def dictionary_save():
-        f = request.form
-        rows: dict[str, list[list]] = {}
-        for si, (sheet, cols) in enumerate(kn.SHEETS.items()):
-            n = int(f.get(f"n_{si}", "0") or 0)
-            rows[sheet] = [
-                [f.get(f"c_{si}_{r}_{c}", "").strip() or None for c in range(len(cols))]
-                for r in range(n)
-                if not f.get(f"del_{si}_{r}")
-            ]
-        k = kn.parse_rows(rows)
-        if k.errors:
-            for e in k.errors:
-                flash(e, "error")
-            flash(_("Знания сохранены, но строки с ошибками не применяются — исправьте их."), "error")
+    def write(rows: dict[str, list[list]]) -> None:
         kn.write_file(kn.knowledge_path(), rows)
         kn.load()
         st.cache.drop("match:")
         st.cache.drop("verify:")
-        if not k.errors:
-            flash(_("Знания сохранены и применены. Задачи будут сопоставлены заново с их учётом."), "ok")
+
+    @app.get("/dictionary")
+    def dictionary_page():
+        rows = _current_rows()
+        rules = []
+        for sheet, items in rows.items():
+            kind = SHEET_KIND[sheet]
+            for i, r in enumerate(items):
+                written, value = (r + [None, None])[:2]
+                shown = _cell(value)
+                if kind == "month" and shown.isdigit() and 1 <= int(shown) <= 12:
+                    shown = f"{shown} — {_(MONTHS[int(shown) - 1])}"
+                rules.append({"kind": kind, "idx": i, "written": _cell(written), "value": shown})
+        return render_template(
+            "dictionary.html",
+            rules=rules,
+            kinds=KINDS,
+            months=MONTHS,
+            tutorial=GUIDES["dictionary"],
+            errors=kn.CURRENT.errors,
+            path=kn.knowledge_path(),
+            form=request.args,
+        )
+
+    @app.post("/dictionary/add")
+    def dictionary_add():
+        f = request.form
+        kind = f.get("kind", "")
+        written = f.get("written", "").strip()
+        if kind not in KINDS or not written:
+            flash(_("Впишите, как это написано в файлах, и выберите, что это."), "error")
+            return redirect(url_for("dictionary_page"))
+        sheet = KINDS[kind][0]
+        value = f.get(f"value_{kind}", "").strip() or None
+        row = [written] if kind == "missing" else [written, value]
+        check = kn.parse_rows({sheet: [row]})
+        if check.errors:
+            for e in check.errors:
+                flash(e, "error")
+            return redirect(url_for("dictionary_page", kind=kind, written=written))
+        rows = _current_rows()
+        rows[sheet].append(row)
+        write(rows)
+        flash(_("Правило добавлено и применено: «{w}».", w=written), "ok")
+        return redirect(url_for("dictionary_page", kind=kind))
+
+    @app.post("/dictionary/delete")
+    def dictionary_delete():
+        kind = request.form.get("kind", "")
+        idx = request.form.get("idx", type=int)
+        rows = _current_rows()
+        sheet = KINDS.get(kind, ("",))[0]
+        if sheet in rows and idx is not None and 0 <= idx < len(rows[sheet]):
+            gone = rows[sheet].pop(idx)
+            write(rows)
+            flash(_("Правило удалено: «{w}».", w=_cell(gone[0])), "ok")
         return redirect(url_for("dictionary_page"))
 
     @app.get("/dictionary/knowledge.xlsx")

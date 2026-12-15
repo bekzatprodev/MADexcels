@@ -1,36 +1,68 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Задачи") }} — MADexcels{% endblock %}
+{% from "_guide.html" import guide, guide_script %}
+{% block title %}{{ _("Мои задачи") }} — MADexcels{% endblock %}
 {% block body %}
-{% with active=1, task=none, scenario_link=none %}{% include "_steps.html" %}{% endwith %}
-<h1>{{ _("Задачи") }}</h1>
-<p class="sub">{{ _("Задача — это эталонная таблица и сырые файлы, из которых она построена. Откройте задачу, чтобы программа нашла сценарий.") }}</p>
+<div class="row" style="justify-content:space-between; align-items:flex-end">
+  <div>
+    <h1>{{ _("Мои задачи") }}</h1>
+    <p class="sub" style="margin-bottom:0">{{ _("Задачи и сценарии, которые вы создали. Новую задачу можно создать на вкладках «Из кода» и «По примерам».") }}</p>
+  </div>
+  <a class="btn light" href="{{ url_for('guide_page', print=1) }}" target="_blank">{{ _("Туториал в PDF") }}</a>
+</div>
+
+{% set empty = not items and not code_items %}
+<div class="guides">
+  {% for g in guides %}{{ guide(g, open=empty) }}{% endfor %}
+</div>
+
+{% if empty %}
+<div class="card">
+  <p style="margin-top:0">{{ _("Задач пока нет.") }}</p>
+  <div class="row">
+    <a class="btn" href="{{ url_for('code_home') }}">{{ _("Создать из кода ИИ") }}</a>
+    <a class="btn light" href="{{ url_for('task_new') }}">{{ _("Создать по примеру") }}</a>
+  </div>
+</div>
+{% endif %}
 
 <div class="grid">
+{% for it in code_items %}{% set c = it.sc %}
+  <div class="card task-card">
+    <div class="row" style="justify-content:space-between">
+      <h3><a href="{{ url_for('code_page', name=c.name) }}">{{ c.title or c.name }}</a></h3>
+      <span class="badge warn">{{ _("из кода") }} · v{{ c.version }}</span>
+    </div>
+    <div class="small muted">{{ c.name }} · {{ _("файлы:") }} {% for i in c.inputs %}{{ i.file or '—' }}{{ ', ' if not loop.last }}{% else %}—{% endfor %}</div>
+    <div class="dates small muted">{% if it.created %}{{ _("создана {d}", d=it.created) }}{% endif %}{% if it.edited and it.edited != it.created %} · {{ _("изменена {d}", d=it.edited) }}{% endif %}</div>
+    <div class="row" style="margin-top:10px">
+      <form method="post" action="{{ url_for('code_run', name=c.name) }}"><button class="btn">▶ {{ _("Запустить") }}</button></form>
+      <a class="btn light" href="{{ url_for('code_page', name=c.name) }}">{{ _("Открыть") }}</a>
+    </div>
+  </div>
+{% endfor %}
 {% for t in items %}
-  <div class="card">
+  <div class="card task-card">
     {% if t.error %}
       <h3>{{ t.name }}</h3><p class="muted small">{{ _("не читается: {e}", e=t.error_text) }}</p>
     {% else %}
     <div class="row" style="justify-content:space-between">
-      <h3><a href="{{ url_for('task_page', name=t.name) }}">{{ t.name }}</a></h3>
+      <h3><a href="{{ url_for('task_page', name=t.name) }}">{{ t.title or t.name }}</a></h3>
       {% if t.log %}
         {% if t.log.ok %}<span class="badge ok">{{ _("проверен ✓") }}</span>{% else %}<span class="badge bad">{{ _("не совпадает") }}</span>{% endif %}
       {% elif t.has_scenario %}<span class="badge">{{ _("сценарий есть") }}</span>
-      {% else %}<span class="badge warn">{{ _("нет сценария") }}</span>{% endif %}
+      {% else %}<span class="badge">{{ _("нет сценария") }}</span>{% endif %}
     </div>
-    <p class="small" style="margin:0 0 8px">{{ t.title }}</p>
+    <div class="small muted">{{ t.name }} · {{ _("по примеру") }} · {{ _("обновление по последнему файлу") if t.mode == 'update' else _("строится заново") }}</div>
     {% for e in t.examples %}
-      <div class="small muted">{{ _("эталон:") }} {{ e.file }}{% if e.sheet %} («{{ e.sheet }}»){% endif %}<br>{{ _("из:") }} {{ e.sources|join(', ') }}</div>
+      <div class="small muted">{{ _("эталон:") }} {{ e.file }}{% if e.sheet %} («{{ e.sheet }}»){% endif %} · {{ _("из:") }} {{ e.sources|join(', ') }}</div>
     {% endfor %}
+    <div class="dates small muted">{% if t.created %}{{ _("создана {d}", d=t.created) }}{% endif %}{% if t.edited and t.edited != t.created %} · {{ _("изменена {d}", d=t.edited) }}{% endif %}</div>
     <div class="row" style="margin-top:10px">
+      {% if t.has_scenario %}<a class="btn" href="{{ url_for('scenario_page', name=t.name) }}">{{ _("Сценарий v{v}", v=t.version) }}</a>{% endif %}
       <a class="btn light" href="{{ url_for('task_page', name=t.name) }}">{{ _("Источники") }}</a>
-      {% if t.has_scenario %}<a class="btn light" href="{{ url_for('scenario_page', name=t.name) }}">{{ _("Сценарий v{v}", v=t.version) }}</a>{% endif %}
-      <span class="small muted">{{ _("обновление по последнему файлу") if t.mode == 'update' else _("строится заново") }}</span>
     </div>
     {% endif %}
   </div>
-{% else %}
-  <div class="card">{{ _("Задач пока нет.") }} <a href="{{ url_for('task_new') }}">{{ _("Создайте первую") }}</a>.</div>
 {% endfor %}
 </div>
 
@@ -38,24 +70,5 @@
 <h2>{{ _("Другие сценарии") }}</h2>
 <div class="row">{% for n in others %}<a class="btn light" href="{{ url_for('scenario_page', name=n) }}">{{ n }}</a>{% endfor %}</div>
 {% endif %}
-
-<h2>{{ _("Файлы") }}</h2>
-<div class="grid">
-  <div class="card">
-    <h3>raw/ — {{ _("сырые данные") }}</h3>
-    <div class="small muted">{{ raw|join(', ') or _("пусто") }}</div>
-    <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="row" style="margin-top:8px">
-      <input type="hidden" name="kind" value="raw"><input type="file" name="files" multiple accept=".xls,.xlsx,.xlsm,.csv">
-      <button class="btn light">{{ _("Загрузить") }}</button>
-    </form>
-  </div>
-  <div class="card">
-    <h3>examples/ — {{ _("эталоны") }}</h3>
-    <div class="small muted">{{ examples|join(', ') or _("пусто") }}</div>
-    <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="row" style="margin-top:8px">
-      <input type="hidden" name="kind" value="examples"><input type="file" name="files" multiple accept=".xls,.xlsx,.xlsm,.csv">
-      <button class="btn light">{{ _("Загрузить") }}</button>
-    </form>
-  </div>
-</div>
+{{ guide_script() }}
 {% endblock %}

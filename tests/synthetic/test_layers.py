@@ -27,11 +27,11 @@ LAYERS = [
     ),
     ("чтение", ["madexcels.reader", "madexcels.cells", "madexcels.profiler"]),
     ("знания", ["madexcels.knowledge"]),
-    ("операции", ["madexcels.ops", "madexcels.codegen", "madexcels.dictionary"]),
+    ("операции", ["madexcels.ops", "madexcels.codegen"]),
     ("сопоставление", ["madexcels.matcher"]),
     ("проверка", ["madexcels.verify"]),
     ("поиск сценария", ["madexcels.synth"]),
-    ("запуск", ["madexcels.runner"]),
+    ("запуск", ["madexcels.runner", "madexcels.usercode"]),
     ("интерфейсы", ["madexcels.cli", "madexcels.web", "madexcels.__main__"]),
 ]
 

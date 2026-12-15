@@ -97,7 +97,8 @@ def build_series(index_frame: pd.DataFrame, file_order: list[str], grans: tuple 
     out = []
     for k, g in f.groupby("_key", sort=False):
         g = g.sort_values(["_order", "sheet", "r"], kind="stable")
-        dates = pd.to_datetime(g.period, errors="coerce")
+        known = g.period.where(~g.period.astype(str).str.startswith("?"))  # без года — не на шкалу времени
+        dates = pd.to_datetime(known, errors="coerce", format="mixed")
         d = pd.DataFrame({"дата": dates.to_numpy(), "v": g.value.to_numpy()}).dropna(subset=["дата"])
         d = d.drop_duplicates("дата", keep="last").sort_values("дата").reset_index(drop=True)
         if len(d) < 2:
@@ -126,7 +127,8 @@ def match_aggregate(
         return []
     freq = FREQ_OF[t.granularity]
     tv = t.values(col)
-    mask = ~np.isnan(tv) & np.array([bool(p) for p in t.periods])
+    # период без года («?-01» — «январь» без года) нельзя поставить на шкалу времени
+    mask = ~np.isnan(tv) & np.array([bool(p) and not p.startswith("?") for p in t.periods])
     if not mask.any():
         return []
     tper = pd.PeriodIndex([p for p, m in zip(t.periods, mask) if m], freq=freq)

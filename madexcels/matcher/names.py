@@ -40,6 +40,20 @@ def label_universe(index_frame: pd.DataFrame) -> list[tuple[str, str, str]]:
     return list(out)
 
 
+def similarity(name: str, labels: list[str]) -> float:
+    """Наибольшее сходство (0–100) названия с подписями — каждая часть «a | b» отдельно, той же мерой, что match_names."""
+    q = fold(name)
+    if not q or q.startswith("["):
+        return 0.0
+    best = 0.0
+    for full in labels:
+        for part in str(full).split(" | "):
+            t = fold(part)
+            if t:
+                best = max(best, fuzz.token_set_ratio(q, t), fuzz.partial_ratio(q, t) if len(q) >= 3 else 0)
+    return float(best)
+
+
 def match_names(
     name: str, universe: list[tuple[str, str, str]], alt: float = TH.fuzzy_alternative, top: int = 3
 ) -> list[NameCandidate]:

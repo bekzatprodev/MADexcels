@@ -51,12 +51,14 @@
 {% endif %}
 {% for n in rep.notes %}<div class="flash {{ '' if n in rep.info else 'error' }}">{{ n }}</div>{% endfor %}
 
+{% include "_linkmap.html" %}
+
 <form method="post" action="{{ url_for('task_decide', name=task.name) }}">
 <h2>{{ _("Откуда взят каждый столбец эталона") }}</h2>
 <p class="sub small">{{ _("Каждый вариант показан как путь: <b>откуда</b> (файл › лист › ячейки) » <b>что сделано</b> » <b>куда</b> в эталоне. Первым стоит самый надёжный вариант. Если программа ошиблась — выберите другой и нажмите «Применить выбор»; выбор сохранится в задаче.") }}</p>
 <div class="grid wide">
 {% for col, cr in rep.columns.items() %}
-  <div class="card">
+  <div class="card" id="{{ anchors.get(col, '') }}">
     <div class="row" style="justify-content:space-between">
       <h3>«{{ col }}»</h3>
       {% if cr.best and not cr.best.needs_confirmation %}<span class="badge ok">{{ M.get(cr.best.method, cr.best.method) }}</span>

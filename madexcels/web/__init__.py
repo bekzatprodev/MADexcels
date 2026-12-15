@@ -1,4 +1,5 @@
-"""Локальный веб-интерфейс (Flask): задачи → источники → сценарий → запуск.
+"""Локальный веб-интерфейс (Flask): «Штаб» и два режима — сценарий по примерам
+(задачи → источники → сценарий → запуск) и сценарий из кода пользователя.
 
 Запуск:  python -m madexcels web          (откроется браузер, адрес http://127.0.0.1:5000)
 В Jupyter:  from madexcels.web import run; run()
@@ -13,7 +14,8 @@
 - pages_tasks.py     — «Задачи»: список, новая задача, загрузка файлов;
 - pages_match.py     — «Источники»: гипотезы, выбор пользователя, сохранение сценария;
 - pages_scenario.py  — «Сценарий» и «Запуск»;
-- pages_dictionary.py — «Словарь»: знания о данных и свои операции;
+- pages_dictionary.py — «Словарь»: знания о данных;
+- pages_code.py      — «Из кода»: сценарии из кода пользователя (функция process(files), промпт для ИИ);
 - templates/, static/ — шаблоны страниц и стили.
 """
 
@@ -29,7 +31,7 @@ from .. import i18n as core_i18n
 from ..config import default_settings
 from ..quality import KIND_TEXT
 from ..verify import EXACT, MISMATCH, TOLERANCE
-from . import i18n, pages_dictionary, pages_match, pages_scenario, pages_tasks
+from . import i18n, pages_code, pages_dictionary, pages_info, pages_match, pages_scenario, pages_tasks
 from .state import WebState, fmt
 
 
@@ -68,7 +70,7 @@ def create_app(root: str | Path | None = None) -> Flask:
             resp.set_cookie(i18n.COOKIE, code, max_age=365 * 24 * 3600, samesite="Lax")
         return resp
 
-    for page in (pages_tasks, pages_match, pages_scenario, pages_dictionary):
+    for page in (pages_tasks, pages_match, pages_scenario, pages_dictionary, pages_code, pages_info):
         page.register(app, st)
     return app
 

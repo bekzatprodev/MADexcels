@@ -61,8 +61,7 @@ def all_keys() -> list[str]:
     for lab in core.ALL_LABELS:
         keys += list(dict.values(lab))
     for spec in registry.REGISTRY.values():
-        if spec.group != "Словарь":  # свои операции пользователя не переводятся
-            keys += [spec.title, spec.group] + [doc for doc, _req in spec.params.values()]
+        keys += [spec.title, spec.group] + [doc for doc, _req in spec.params.values()]
     keys += i18n.DYNAMIC
     return [k for k in dict.fromkeys(keys) if CYR.search(k)]
 
@@ -143,9 +142,9 @@ def client(tmp_path):
 @pytest.mark.parametrize(
     "lang, words",
     [
-        ("en", ["Tasks", "Apply choice", "Save scenario", "Run on the current files", "Checks before the run"]),
-        ("ky", ["Тапшырмалар", "Тандоону колдонуу", "Сценарийди сактоо", "Учурдагы файлдарда иштетүү"]),
-        ("ru", ["Задачи", "Применить выбор", "Сохранить сценарий", "Запустить на текущих файлах"]),
+        ("en", ["My tasks", "Apply choice", "Save scenario", "Run on the current files", "Checks before the run"]),
+        ("ky", ["Менин тапшырмаларым", "Тандоону колдонуу", "Сценарийди сактоо", "Учурдагы файлдарда иштетүү"]),
+        ("ru", ["Мои задачи", "Применить выбор", "Сохранить сценарий", "Запустить на текущих файлах"]),
     ],
 )
 def test_all_pages_in_language(client, lang, words):
@@ -154,7 +153,7 @@ def test_all_pages_in_language(client, lang, words):
     client.post(
         "/tasks/new", data={"name": "demo", "etalon": "e.xlsx", "sources": ["b.xlsx"], "update_mode": "rebuild"}
     )
-    pages = [client.get(u) for u in ("/", "/tasks/new", "/dictionary", "/task/demo")]
+    pages = [client.get(u) for u in ("/", "/tasks/new", "/dictionary", "/task/demo", "/code", "/guide", "/about")]
     client.post("/task/demo/save")
     pages += [client.get("/scenario/demo"), client.post("/scenario/demo/run")]
     assert all(p.status_code == 200 for p in pages), [p.status_code for p in pages]

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_guide.html" import guide, guide_script %}
+{% block title %}{{ _("Из кода") }} — MADexcels{% endblock %}
+{% block body %}
+<h1>{{ _("Задача из кода ИИ") }}</h1>
+<p class="sub">{{ _("Скопируйте промпт слева в ChatGPT, Claude или другой ИИ, прикрепите свои Excel-файлы и допишите в конце задачу. Ответ ИИ вставьте целиком в окно справа и нажмите «Сохранить» — программа сама найдёт код, название и нужные файлы.") }}</p>
+
+<div class="two-pane">
+  <section class="card pane">
+    <div class="pane-head"><span class="step">1</span><h3>{{ _("Промпт для ИИ") }}</h3></div>
+    <textarea class="prompt" id="prompt-text" readonly>{{ prompt }}</textarea>
+    <div class="row" style="margin-top:8px">
+      <button type="button" class="btn" id="copy">{{ _("Скопировать промпт") }}</button>
+      <span class="small muted" id="copied"></span>
+    </div>
+  </section>
+
+  <section class="card pane">
+    <div class="pane-head"><span class="step">2</span><h3>{{ _("Ответ ИИ") }}</h3></div>
+    <form method="post" action="{{ url_for('code_home') }}">
+      <textarea class="code" name="answer" id="answer" spellcheck="false" autocapitalize="off" autocomplete="off"
+        placeholder="{{ _('Вставьте сюда ответ ИИ целиком') }}">{{ answer }}</textarea>
+      {% for p in problems %}<div class="flash error" style="margin-top:8px">{{ p }}</div>{% endfor %}
+      <div class="row" style="margin-top:10px; justify-content:space-between">
+        <button class="btn">{{ _("Сохранить") }}</button>
+        <span class="small muted">{{ _("Код выполняется на вашем компьютере. Запускайте только код, которому доверяете.") }}</span>
+      </div>
+    </form>
+  </section>
+</div>
+
+<div style="margin-top:16px">{{ guide(tutorial, open=false) }}</div>
+
+<script>
+document.getElementById('copy').addEventListener('click', async () => {
+  const ta = document.getElementById('prompt-text');
+  try { await navigator.clipboard.writeText(ta.value); } catch (_e) { ta.select(); document.execCommand('copy'); }
+  document.getElementById('copied').textContent = {{ _("скопировано ✓")|string|tojson }};
+});
+document.getElementById('answer').addEventListener('keydown', (e) => {
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); e.target.setRangeText('    ', e.target.selectionStart, e.target.selectionEnd, 'end'); }
+});
+</script>
+{{ guide_script() }}
+{% endblock %}

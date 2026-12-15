@@ -8,7 +8,6 @@ import numpy as np
 import pandas as pd
 
 from ...config import DEFAULTS as TH
-from ...dictionary import PLUGINS, Context
 from ...i18n import _
 from ...model import Step
 from ...names import is_service
@@ -186,67 +185,6 @@ def actions(
     # и на них вычисление сразу даёт нужные числа
     if ev.al.cover > 0.5 and ev.al.unique and len(df) <= TH.calc_max_rows_per_target * max(1, len(spec.keys)):
         out += _guided_calcs(st, spec)
-    out += _dictionary_actions(st, spec)
-    return out
-
-
-def _fits_factory(st: State, spec: Spec):
-    """Проверка «этот ряд даёт значения ненайденного показателя на строках эталона»."""
-    ev = st.ev
-    missing = [m for m in spec.measures if m not in ev.measures or ev.measures[m].coverage < 1]
-    idx = np.array([r if r is not None else -1 for r in ev.al.rows])
-    ok = idx >= 0
-
-    def fits(series) -> bool:
-        if not ok.any() or not missing:
-            return False
-        v = pd.to_numeric(pd.Series(series), errors="coerce").to_numpy(dtype=float)
-        if len(v) != len(st.df):
-            return False
-        vals = np.where(ok, v[np.clip(idx, 0, None)], np.nan)
-        for m in missing:
-            t = spec.values[m]
-            for k in [1.0] + _scales():
-                if _cov(vals * k, t, ok) >= 0.9:
-                    return True
-            d = spec.digits[m]
-            if d < 10 and _cov(np.round(vals, d), t, ok) >= 0.9:
-                return True
-        return False
-
-    return missing, fits
-
-
-def _dictionary_actions(st: State, spec: Spec, limit: int = 50) -> list[tuple[Step, str]]:
-    """Предложения операций из пользовательского словаря (dictionary/*.py, правило propose)."""
-
-    plugs = [p for p in PLUGINS.values() if p.proposer is not None and p.inputs == 1]
-    if not plugs:
-        return []
-    df, ev = st.df, st.ev
-    missing, fits = _fits_factory(st, spec)
-    aligned = ev.al.cover > 0.5 and ev.al.unique
-    ctx = Context(
-        df,
-        _num_cols(df),
-        _obj_cols(df),
-        _date_cols(df),
-        list(spec.measures),
-        missing,
-        spec.gran,
-        aligned,
-        fits if aligned else (lambda s: False),
-    )
-    out = []
-    for pl in plugs:
-        try:
-            for i, item in enumerate(pl.proposer(ctx) or []):
-                if i >= limit:
-                    break
-                params, why = item if isinstance(item, tuple) else (item, "")
-                out.append((Step(pl.name, "", [st.name], dict(params)), why or _("словарь: {title}", title=pl.title)))
-        except Exception:  # noqa: BLE001 — ошибка в правиле не должна ломать перебор
-            continue
     return out
 
 
