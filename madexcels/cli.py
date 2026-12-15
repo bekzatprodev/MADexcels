@@ -348,6 +348,53 @@ def _cmd_verify(a: argparse.Namespace) -> int:
     return 1
 
 
+def _cmd_code(a: argparse.Namespace) -> int:
+    """Сценарии из кода: list — список, prompt — промпт для ИИ, run — запуск."""
+    from . import usercode as uc
+
+    paths = default_settings(a.root).paths
+    if a.action == "list":
+        items = uc.list_scenarios(paths)
+        if not items:
+            print(_("Сценариев из кода нет (папка custom/)."))
+        for sc in items:
+            files = ", ".join(f"{i.key}={i.file}" for i in sc.inputs)
+            print(f"{sc.name}  v{sc.version}  {sc.title}\n    {files}")
+        return 0
+    if not a.name:
+        print(_("Укажите имя сценария: python -m madexcels code {action} <имя>", action=a.action))
+        return 2
+    p = uc.scenario_path(paths, a.name)
+    if not uc.NAME_RX.match(a.name) or not p.exists():
+        print(_("Нет сценария из кода «{name}» в custom/.", name=a.name))
+        return 1
+    sc = uc.CodeScenario.load(p)
+    if a.action == "prompt":
+        print(uc.ai_prompt(sc, paths.root, a.rows if a.rows is not None else 10))
+        return 0
+    overrides = {}
+    for item in a.input or []:
+        key, sep, path = item.partition("=")
+        if not sep or key not in sc.files():
+            print(_("Неверный --input «{item}»: нужно КЛЮЧ=путь, ключи: {keys}", item=item, keys=", ".join(sc.files())))
+            return 2
+        overrides[key] = path
+    run = uc.run_code(sc, paths.root, overrides)
+    uc.save_run(run, sc, paths)
+    if run.stdout:
+        print(run.stdout.rstrip())
+    if not run.ok:
+        print(_("Ошибка:") + "\n" + run.error)
+        print(_("Журнал: logs/{log}", log=run.log))
+        return 1
+    for sheet, df in run.sheets.items():
+        print(_("Лист «{sheet}»: {n} строк × {m} столбцов", sheet=sheet, n=len(df), m=df.shape[1]))
+        if a.rows:
+            print(df.head(a.rows).to_string())
+    print(_("Результат: output/{out}  ·  журнал: logs/{log}", out=run.output, log=run.log))
+    return 0
+
+
 def _cmd_web(a: argparse.Namespace) -> int:
     try:
         from .web import run
@@ -359,25 +406,11 @@ def _cmd_web(a: argparse.Namespace) -> int:
 
 
 def _cmd_dictionary(a) -> int:
-    from .dictionary import LOAD_ERRORS, PLUGINS, check_example, default_folder
-    from .ops import registry  # noqa: F401 — загрузка словаря
-
-    print(_("Папка словаря: {x}", x=default_folder()))
-    if not PLUGINS and not LOAD_ERRORS:
-        print(_("Паттернов нет. Скопируйте dictionary/_шаблон.py в новый файл и заполните его."))
     bad = 0
-    for name, pl in PLUGINS.items():
-        ok, msg = check_example(pl)
-        bad += not ok
-        rule = _("предлагается в переборе") if pl.proposer else _("только для ручных сценариев (нет propose)")
-        print(f"  {'✓' if ok else '✗'} {name} — {pl.title} [{Path(pl.file).name}; {rule}]: {msg}")
-    for e in LOAD_ERRORS:
-        bad += 1
-        print(f"  ✗ {e}")
     from . import knowledge as kn
 
     k = kn.CURRENT
-    print(_("\nЗнания: {x}", x=kn.knowledge_path()) + ("" if Path(kn.knowledge_path()).exists() else _(" (файла нет)")))
+    print(_("Знания: {x}", x=kn.knowledge_path()) + ("" if Path(kn.knowledge_path()).exists() else _(" (файла нет)")))
     print(
         _(
             "  месяцев: {n}, кварталов: {n2}, обозначений «нет данных»: {n3}, масштабов: {n4}, синонимов: {n5}",
@@ -432,7 +465,9 @@ def main(argv: list[str] | None = None) -> int:
     po.add_argument("-v", "--verbose", action="store_true", help=_("показать параметры"))
     po.set_defaults(func=_cmd_ops)
 
-    pd_ = sub.add_parser("dictionary", help=_("паттерны из папки dictionary/: загрузка и проверка примеров"))
+    pd_ = sub.add_parser(
+        "dictionary", help=_("словарь dictionary/Знания.xlsx: что программа знает о данных, ошибки в правилах")
+    )
     pd_.set_defaults(func=_cmd_dictionary)
 
     pr = sub.add_parser("run", help=_("запустить сценарий на текущих файлах с проверками; результат — в output/"))
@@ -477,6 +512,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     pv.add_argument("--no-log", action="store_true", help=_("не сохранять отчёт в logs/"))
     pv.set_defaults(func=_cmd_verify)
+
+    pk = sub.add_parser("code", help=_("сценарии из кода пользователя (папка custom/): list, prompt, run"))
+    pk.add_argument("action", choices=["list", "prompt", "run"])
+    pk.add_argument("name", nargs="?")
+    pk.add_argument("--input", action="append", help=_("другой файл под ключом: КЛЮЧ=путь (можно несколько раз)"))
+    pk.add_argument("--rows", type=int, default=None, help=_("строк из каждого листа в промпте / строк результата"))
+    pk.set_defaults(func=_cmd_code)
 
     pw = sub.add_parser("web", help=_("локальный веб-интерфейс (http://127.0.0.1:5000)"))
     pw.add_argument("--port", type=int, default=5000)

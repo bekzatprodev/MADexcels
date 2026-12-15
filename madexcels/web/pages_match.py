@@ -8,6 +8,7 @@ from flask import flash, redirect, render_template, request, url_for
 
 from ..codegen import save_scenario
 from ..matcher import hypothesis_key
+from ..matcher.linkmap import link_map, short
 from ..model import Scenario, Task
 from ..ops.engine import describe_step
 from ..runner import save_baseline
@@ -39,10 +40,14 @@ def register(app, st: WebState) -> None:
         draft_steps = []
         if draft.scenario:
             draft_steps = [(i, describe_step(s), s.comment) for i, s in enumerate(draft.scenario.steps, 1)]
+        lm = link_map(rep)
         return render_template(
             "task.html",
             task=task,
             rep=rep,
+            lm=lm,
+            short=short,
+            anchors={t.name: t.anchor for t in lm.targets},
             draft=draft,
             draft_steps=draft_steps,
             sources=ex.sources,

@@ -20,7 +20,6 @@ from pathlib import Path
 import jinja2
 
 from .. import __version__
-from ..dictionary import PLUGINS
 from ..i18n import use_language
 from ..knowledge import script_lines
 from ..model import Scenario
@@ -64,10 +63,8 @@ def _helper_closure(names: list[str]) -> list[str]:
 
 
 def _source(name: str) -> str:
-    """Текст функции для скрипта; у функций словаря — без декоратора @operation."""
+    """Текст функции для скрипта."""
 
-    if name in PLUGINS:
-        return PLUGINS[name].source
     return inspect.getsource(getattr(rt, name)).rstrip()
 
 

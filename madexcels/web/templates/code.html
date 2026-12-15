@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ sc.title or sc.name }} — MADexcels{% endblock %}
+{% block body %}
+<h1>{{ sc.title or sc.name }} <span class="muted small">{{ sc.name }} · {{ _("из кода · версия {v}", v=sc.version) }}</span></h1>
+
+<form id="main" method="post" action="{{ url_for('code_save', name=sc.name) }}"></form>
+
+<div class="card">
+  <h3>{{ _("Входные файлы") }}</h3>
+  <p class="small muted" style="margin-top:0">{{ _("Для каждого входа выберите файл. Чтобы обработать новые данные, выберите другой файл и нажмите «Запустить».") }}</p>
+  <table class="inputs-table">
+    {% for i in sc.inputs %}
+    <tr><td><code>{{ i.key }}</code><input form="main" type="hidden" name="key" value="{{ i.key }}"></td>
+      <td><select form="main" name="file" aria-label="{{ _('файл') }}">
+        {% if not i.file %}<option value="" selected>{{ _("— выберите файл —") }}</option>{% endif %}
+        {% if i.file and i.file not in files %}<option value="{{ i.file }}" selected>{{ i.file }} · {{ _("нет в папке") }}</option>{% endif %}
+        {% for f in files %}<option {{ 'selected' if f == i.file }}>{{ f }}</option>{% endfor %}
+      </select></td></tr>
+    {% else %}
+    <tr><td class="muted small">{{ _("Код не читает файлы.") }}</td></tr>
+    {% endfor %}
+  </table>
+  {% if missing %}<div class="alert">{{ _("Не хватает файлов для входов: {keys}. Выберите их в списке или загрузите.", keys=missing|map(attribute='key')|join(', ')) }}</div>{% endif %}
+  <div class="row" style="margin-top:10px">
+    <button form="main" class="btn" name="then" value="run">▶ {{ _("Запустить") }}</button>
+    <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="row upload-inline">
+      <input type="hidden" name="kind" value="raw"><input type="hidden" name="next" value="{{ url_for('code_page', name=sc.name) }}">
+      <label class="btn light file-btn">{{ _("Загрузить файл в raw/") }}<input type="file" name="files" multiple accept=".xls,.xlsx,.xlsm,.csv" onchange="this.form.submit()"></label>
+    </form>
+  </div>
+</div>
+
+{% if run %}
+<div class="card" id="result">
+  <h3>{{ _("Результат запуска") }}</h3>
+  {% if run.ok %}
+    <div class="row">
+      <span class="badge ok">{{ _("готово") }}</span>
+      <span class="stat">{{ _("листов") }} <b>{{ run.sheets|length }}</b></span>
+      <span class="stat">{{ _("секунд") }} <b>{{ run.seconds }}</b></span>
+      {% if run.output %}<span class="small">{{ _("файл") }} <b>output/{{ run.output }}</b></span>
+      <a class="btn" href="{{ url_for('output_file', fname=run.output) }}">{{ _("Скачать Excel") }}</a>{% endif %}
+    </div>
+  {% else %}
+    <div class="row"><span class="badge bad">{{ _("ошибка") }}</span> <b>{{ _("Код не выполнился.") }}</b>
+      <a class="btn amber" href="{{ url_for('code_edit', name=sc.name) }}">{{ _("Исправить с помощью ИИ") }}</a></div>
+    <pre class="code err">{{ run.error }}</pre>
+  {% endif %}
+  {% if run.stdout %}<details><summary>{{ _("Вывод print()") }}</summary><pre class="code">{{ run.stdout }}</pre></details>{% endif %}
+</div>
+{% for t in tables %}
+<h2><span class="name">{{ t.sheet }}</span> <span class="muted small">{{ _("строк: {n}", n=t.n) }} · {{ _("столбцов: {m}", m=t.m) }}{% if t.n > 30 %} · {{ _("показаны первые 30") }}{% endif %}</span></h2>
+<div class="tablewrap" style="max-height:420px"><table>
+  <tr>{% for c in t.cols %}<th>{{ c }}</th>{% endfor %}</tr>
+  {% for r in t.rows %}<tr>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}
+</table></div>
+{% endfor %}
+{% endif %}
+
+<div class="row" style="margin-top:18px">
+  <a class="btn light" href="{{ url_for('code_edit', name=sc.name) }}">{{ _("Править код") }}</a>
+  <form method="post" action="{{ url_for('code_delete', name=sc.name) }}" id="delete"><button class="btn danger">{{ _("Удалить") }}</button></form>
+</div>
+
+<script>
+document.getElementById('delete').addEventListener('submit', (e) => {
+  if (!confirm({{ _("Удалить задачу «{name}»? Код будет удалён без возможности восстановления.", name=sc.name)|string|tojson }})) e.preventDefault();
+});
+</script>
+{% endblock %}

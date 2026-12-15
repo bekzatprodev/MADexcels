@@ -1,0 +1,5 @@
+{# Вкладки внутри «По примерам»: active — 'new' или 'dictionary' #}
+<div class="subtabs">
+  <a href="{{ url_for('task_new') }}" class="{{ 'on' if active == 'new' }}">{{ _("Новая задача") }}</a>
+  <a href="{{ url_for('dictionary_page') }}" class="{{ 'on' if active == 'dictionary' }}">{{ _("Словарь") }}</a>
+</div>

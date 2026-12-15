@@ -7,15 +7,19 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<header><div class="in">
-  <a class="logo" href="{{ url_for('index') }}">MADexcels</a>
-  <nav>
-    <a href="{{ url_for('index') }}">{{ _("Задачи") }}</a>
-    <a href="{{ url_for('task_new') }}">{{ _("Новая задача") }}</a>
-    <a href="{{ url_for('dictionary_page') }}">{{ _("Словарь") }}</a>
+{% set ep = request.endpoint or '' %}
+<header class="hud">
+  <div class="in hud-top">
+    <a class="logo" href="{{ url_for('index') }}"><b>MAD</b>excels</a>
+    <nav class="tabs">
+      <a href="{{ url_for('index') }}" class="{{ 'on' if ep == 'index' }}">{{ _("Мои задачи") }}</a>
+      <a href="{{ url_for('code_home') }}" class="{{ 'on' if ep.startswith('code') }}">{{ _("Из кода") }}</a>
+      <a href="{{ url_for('task_new') }}" class="{{ 'on' if ep.startswith('task') or ep.startswith('scenario') or ep.startswith('dictionary') }}">{{ _("По примерам") }}</a>
+    </nav>
     <span class="langs">{% for code, title in LANGS.items() %}{% if code == lang %}<b title="{{ title }}">{{ LANG_SHORT[code] }}</b>{% else %}<a href="{{ url_for('set_lang', code=code) }}" title="{{ title }}">{{ LANG_SHORT[code] }}</a>{% endif %}{% endfor %}</span>
-  </nav>
-</div></header>
+    <a class="about-btn {{ 'on' if ep == 'about_page' }}" href="{{ url_for('about_page') }}" title="{{ _('О программе') }}" aria-label="{{ _('О программе') }}">i</a>
+  </div>
+</header>
 <main>
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for cat, m in messages %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}

@@ -67,6 +67,8 @@ class MatchReport:
     full_target: TargetTable | None = None  # эталон целиком
     derived: dict = field(default_factory=dict)  # {столбец: выражение} — считаются по формуле эталона
     totals: object | None = None  # TotalsSpec — итоговые строки
+    synonyms: dict[str, str] = field(default_factory=dict)  # {подпись в сырье: подпись эталона}, узнаны по числам
+    synonym_pairs: list[tuple[str, str]] = field(default_factory=list)  # те же пары, как написано — для показа
 
     @property
     def etalon(self) -> TargetTable:

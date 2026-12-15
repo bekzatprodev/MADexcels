@@ -97,25 +97,17 @@ def test_web_page_saves_knowledge(tmp_path, monkeypatch):
     try:
         c = create_app(tmp_path).test_client()
         assert c.get("/dictionary").status_code == 200
-        form = {
-            "n_0": "2",
-            "c_0_0_0": "Бирдин айы",
-            "c_0_0_1": "2",
-            "c_0_1_0": "Плохой",
-            "c_0_1_1": "15",
-            "n_1": "1",
-            "c_1_0_0": "первый квартал",
-            "c_1_0_1": "1",
-            "n_2": "1",
-            "c_2_0_0": "н.д.",
-            "n_3": "0",
-            "n_4": "0",
-        }
-        r = c.post("/dictionary", data=form, follow_redirects=True)
-        html = r.data.decode()
-        assert "от 1 до 12" in html  # ошибка показана
+        add = lambda **f: c.post("/dictionary/add", data=f, follow_redirects=True).data.decode()  # noqa: E731
+        add(kind="month", written="Бирдин айы", value_month="2")
+        add(kind="quarter", written="первый квартал", value_quarter="1")
+        add(kind="missing", written="н.д.")
+        assert "от 1 до 12" in add(kind="month", written="Плохой", value_month="15")  # ошибка показана, не сохранено
+        html = c.get("/dictionary").data.decode()
+        assert "Бирдин айы" in html and "2 — февраль" in html and "Плохой" not in html
         k = kn.read_file(tmp_path / kn.FILE_NAME)
         assert k.months == {"бирдин айы": 2} and k.not_observed == ["н.д."] and k.quarters == {"первый квартал": 1}
+        c.post("/dictionary/delete", data={"kind": "missing", "idx": "0"})
+        assert kn.read_file(tmp_path / kn.FILE_NAME).not_observed == []
         assert c.get("/dictionary/knowledge.xlsx").status_code == 200
     finally:
         kn.apply(before)

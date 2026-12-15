@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Туториал") }} — MADexcels{% endblock %}
+{% block body %}
+<div class="row no-print" style="justify-content:space-between">
+  <div class="subtabs" style="margin:0">
+    {% for g in all_guides %}<a href="{{ url_for('guide_page', topic=g.key) }}" class="{{ 'on' if topic == g.key }}">{{ _(g.title) }}</a>{% endfor %}
+    <a href="{{ url_for('guide_page') }}" class="{{ 'on' if not topic }}">{{ _("Все") }}</a>
+  </div>
+  <button type="button" class="btn" onclick="window.print()">{{ _("Сохранить как PDF") }}</button>
+</div>
+<p class="small muted no-print">{{ _("В окне печати выберите «Сохранить как PDF» — получится файл, который можно отправить коллегам.") }}</p>
+
+<div class="print-head"><b>MADexcels</b> · {{ _("Туториал") }}</div>
+{% for g in shown %}
+<section class="guide-print">
+  <h1>{{ _(g.title) }}</h1>
+  <p class="sub">{{ _(g.lead) }}</p>
+  {% for s in g.steps %}
+  <div class="gp-step">
+    <div class="gp-num">{{ loop.index }}</div>
+    <div>
+      <h3>{{ _(s.title) }}</h3>
+      <p>{{ _(s.text) }}</p>
+      {% if s.sample %}<pre class="sample">{{ _(s.sample) }}</pre>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
+{% if auto_print %}<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>{% endif %}
+{% endblock %}

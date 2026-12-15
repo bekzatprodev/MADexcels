@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from ...i18n import _
-from ...knowledge import canon
+from ...knowledge import canon, is_learned
 from ...model import Step, period_start
 from ...names import FLAG_NOT_OBSERVED
 from ...ops import runtime as rt
@@ -224,7 +224,9 @@ def finish_steps(st: State, spec: Spec) -> list[Step]:
             add(
                 "replace_values",
                 {"column": c, "mapping": mapping},
-                _("в источнике и эталоне по-разному написаны одни и те же категории (лист «Синонимы» в Знаниях)"),
+                _("в источнике и эталоне по-разному написаны одни и те же категории (узнаны по совпадающим числам)")
+                if any(is_learned(v) for v in mapping)
+                else _("в источнике и эталоне по-разному написаны одни и те же категории (лист «Синонимы» в Знаниях)"),
             )
     if pcol:
         add("sort_rows", {"by": pcol}, _("строки эталона идут по порядку периодов"))

@@ -16,6 +16,7 @@ from pathlib import Path
 
 from ..config import Thresholds
 from ..i18n import _
+from ..knowledge import learned_synonyms
 from ..ops.engine import describe_step
 from .search import make_spec, search
 from .search.loop import is_load
@@ -37,12 +38,13 @@ def build_draft(report, root: str | Path | None = None, search_time: float | Non
     """Найти сценарий, который воспроизводит эталон на всех примерах задачи."""
     root = Path(root) if root else _root_of(report)
     th = Thresholds()
-    res = search(
-        report,
-        root,
-        time_limit=search_time if search_time is not None else th.search_time_limit_s,
-        max_depth=th.max_chain_length,
-    )
+    with learned_synonyms(getattr(report, "synonyms", {})):  # подписи, узнанные сопоставлением по числам
+        res = search(
+            report,
+            root,
+            time_limit=search_time if search_time is not None else th.search_time_limit_s,
+            max_depth=th.max_chain_length,
+        )
     stats = _(
         "перебор: просмотрено состояний {expanded}, построено {generated}, {seconds:.1f} с — {stop_reason}",
         expanded=res.expanded,

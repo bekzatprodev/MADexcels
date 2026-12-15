@@ -16,12 +16,15 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .cells import index as cell_index
 from .config import dictionary_folder
-from .i18n import _
+from .i18n import N_, _
 from .ops import runtime as rt
 from .ops.runtime import norm
 
@@ -43,6 +46,20 @@ HELP = {
     "÷1 000 000, ×100, ÷100, смена знака). Например, 0.000000001 — из единиц в млрд единиц.",
     "Синонимы": "Разные написания одной категории в источнике и эталоне. В результате будет написание из эталона.",
 }
+# Страница «Словарь»: каждый лист — вид правила «в файлах встречается X — это …».
+# Ключ — короткое имя вида для формы, значение — (лист, подпись вида, подсказка к значению).
+RULE_KINDS = {
+    "month": ("Месяцы", N_("название месяца"), N_("какой это месяц")),
+    "quarter": ("Кварталы", N_("название квартала"), N_("какой это квартал")),
+    "missing": ("Нет данных", N_("обозначение «нет данных»"), ""),
+    "synonym": ("Синонимы", N_("другое написание"), N_("как писать в результате")),
+    "scale": ("Масштабы", N_("множитель (масштаб)"), N_("подпись, необязательно")),
+}
+MONTH_NAMES = [
+    N_("январь"), N_("февраль"), N_("март"), N_("апрель"), N_("май"), N_("июнь"),
+    N_("июль"), N_("август"), N_("сентябрь"), N_("октябрь"), N_("ноябрь"), N_("декабрь"),
+]  # fmt: skip
+
 FILE_NAME = "Знания.xlsx"
 
 
@@ -317,10 +334,31 @@ def load(folder: str | Path | None = None) -> Knowledge:
     return k
 
 
+# Синонимы, найденные сопоставлением по совпадающим числам (matcher/synonyms.py): действуют только
+# внутри `learned_synonyms(...)` — на время перебора одной задачи (свои у каждого потока веб-сервера)
+_LEARNED: ContextVar[dict[str, str] | None] = ContextVar("learned_synonyms", default=None)
+
+
+@contextmanager
+def learned_synonyms(mapping: dict[str, str]) -> Iterator[None]:
+    token = _LEARNED.set({**(_LEARNED.get() or {}), **mapping})
+    try:
+        yield
+    finally:
+        _LEARNED.reset(token)
+
+
+def is_learned(s) -> bool:
+    """Написание узнано по числам, а не записано в «Знаниях»."""
+    t = _norm(s)
+    return t not in CURRENT.synonyms and t in (_LEARNED.get() or {})
+
+
 def canon(s) -> str:
     """Нормализованный текст с учётом синонимов (для сравнения категорий)."""
     t = _norm(s)
-    return CURRENT.synonyms.get(t, t)
+    t = CURRENT.synonyms.get(t, t)
+    return (_LEARNED.get() or {}).get(t, t)
 
 
 def script_lines() -> str:
@@ -357,6 +395,8 @@ __all__ = [
     "read_file",
     "write_file",
     "canon",
+    "learned_synonyms",
+    "is_learned",
     "script_lines",
     "knowledge_path",
     "extra_scales",

@@ -50,7 +50,8 @@ def _close(calc: np.ndarray, target: np.ndarray, digits: int) -> np.ndarray:
 def _shift_by_period(t: TargetTable, v: np.ndarray, months: int) -> np.ndarray:
     if t.granularity != "month":
         return np.full(len(v), np.nan)
-    per = pd.PeriodIndex([p if p else None for p in t.periods], freq="M")
+    # период без года («?-01») на шкалу времени не ставится
+    per = pd.PeriodIndex([p if p and not p.startswith("?") else None for p in t.periods], freq="M")
     s = pd.Series(v, index=per)
     s = s[~s.index.duplicated()]
     return s.reindex(per - months).to_numpy()

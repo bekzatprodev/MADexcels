@@ -1,0 +1,48 @@
+{# Карта связей: слева места в сырых файлах, справа столбцы эталона (данные и раскладка — matcher/linkmap.py) #}
+{% if lm.targets %}
+<div class="card linkmap">
+  <div class="row" style="justify-content:space-between">
+    <h3>{{ _("Карта связей") }}</h3>
+    <span class="legend small muted">
+      <span class="lg ok"></span>{{ _("надёжно") }}
+      <span class="lg warn"></span>{{ _("требует подтверждения") }}
+      <span class="lg none"></span>{{ _("не найден") }}
+    </span>
+  </div>
+  <p class="small muted">{{ _("Слева — где лежат данные в сырых файлах, справа — столбцы эталона, на линии — что с данными сделано. Нажмите на столбец, чтобы перейти к его вариантам.") }}</p>
+  <svg viewBox="0 0 {{ lm.width }} {{ lm.height|round|int }}" role="img" aria-label="{{ _('Карта связей') }}">
+    {% for ln in lm.links %}
+      <path class="lk {{ 'ok' if ln.confirmed else 'warn' }}" d="{{ lm.path(ln) }}"><title>{{ ln.source.split('|', 1)[1] }} → {{ ln.target }}</title></path>
+    {% endfor %}
+    {% for s in lm.sources %}
+      <g class="node src {{ s.kind }}" transform="translate(0 {{ s.y|round|int }})">
+        <title>{{ s.title }} — {{ s.detail }}</title>
+        <rect width="{{ lm.node_w }}" height="{{ lm.node_h }}" rx="4"></rect>
+        <text x="10" y="17" class="t1">{{ short(s.title, 40) }}</text>
+        <text x="10" y="34" class="t2">{{ short(s.detail, 44) }}</text>
+      </g>
+    {% endfor %}
+    {% for ln in lm.links %}{% set t = lm.target(ln.target) %}
+      <g class="op {{ 'ok' if ln.confirmed else 'warn' }}" transform="translate({{ lm.op_x|round|int }} {{ (t.y + 9)|round|int }})">
+        <title>{{ ln.op }} · {{ (ln.confidence * 100)|round|int }}%</title>
+        <rect width="{{ lm.op_w }}" height="26" rx="13"></rect>
+        <text x="12" y="17">{{ short(ln.op, 26) }}</text>
+        <text x="{{ lm.op_w - 10 }}" y="17" class="pct" text-anchor="end">{{ (ln.confidence * 100)|round|int }}%</text>
+      </g>
+    {% endfor %}
+    {% for t in lm.targets %}
+      <a href="#{{ t.anchor }}">
+        <g class="node dst {{ t.status }}" transform="translate({{ lm.target_x|round|int }} {{ t.y|round|int }})">
+          <title>«{{ t.name }}»</title>
+          <rect width="{{ lm.target_w }}" height="{{ lm.node_h }}" rx="4"></rect>
+          <text x="10" y="27" class="t1">«{{ short(t.name, 26) }}»</text>
+        </g>
+      </a>
+    {% endfor %}
+  </svg>
+  {% if lm.synonyms %}
+    <p class="small"><b>{{ _("Разные написания строк, узнанные по числам:") }}</b>
+      {% for raw, label in lm.synonyms %}{% if not loop.first %}; {% endif %}«{{ raw }}» → «{{ label }}»{% endfor %}</p>
+  {% endif %}
+</div>
+{% endif %}

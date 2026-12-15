@@ -20,6 +20,7 @@ from ..i18n import Labels, _, translate
 from ..model import Hypothesis
 from .aggregate import Series, build_series, match_aggregate
 from .calc import match_calc
+from .evidence import weigh
 from .formulas import FormulaInfo
 from .names import match_names
 from .report import ColumnReport
@@ -27,6 +28,7 @@ from .target import TargetTable
 from .values import ValueMatch, match_values
 
 # Уверенность гипотезы = вес способа × доля совпавших значений
+# (для способов «по значениям» — ещё × сила довода, см. evidence.py)
 CONFIDENCE = {
     "exact": 0.95,
     "round": 0.9,
@@ -55,7 +57,15 @@ class Context:
     thresholds: Thresholds
     formulas: dict[str, FormulaInfo]
     universe: list  # все подписи сырых данных — для поиска по названию
+    aliases: dict[str, list[str]] = field(default_factory=dict)  # подпись эталона → написания в сырье (синонимы)
     _series: list[Series] | None = field(default=None, repr=False)
+    _values: dict[str, list[ValueMatch]] = field(default_factory=dict, repr=False)
+
+    def values(self, col: str) -> list[ValueMatch]:
+        """Совпадения значений столбца — ищутся один раз (их уточняет согласование мест, places.py)."""
+        if col not in self._values:
+            self._values[col] = match_values(self.target, col, self.index, aliases=self.aliases)
+        return self._values[col]
 
     def series(self) -> list[Series]:
         """Ряды для агрегации — строятся один раз и только если понадобились."""
@@ -94,40 +104,60 @@ def by_formula(ctx: Context, col: str, cr: ColumnReport, hyps: list[Hypothesis])
     ]
 
 
-def _source_desc(vm: ValueMatch) -> str:
+def _dominant(vm: ValueMatch) -> dict:
+    """Самые частые метки совпавших ячеек: файл, блок, строка, столбец; и сколько листов."""
     h = vm.hits.drop_duplicates("trow")
 
     def top(c):
         vc = h[c].value_counts()
         return vc.index[0] if len(vc) else ""
 
+    return {
+        "file": top("file"),
+        "sheets": h.sheet.nunique(),
+        "block": top("block"),
+        "row_label": top("row_label"),
+        "col_label": top("col_label"),
+    }
+
+
+def _source_desc(d: dict) -> str:
     return _(
         "файл {x}, листов: {x2}, блок «{x3}», строка «{x4}», столбец «{x5}»",
-        x=top("file"),
-        x2=h.sheet.nunique(),
-        x3=top("block"),
-        x4=top("row_label"),
-        x5=top("col_label"),
+        x=d["file"],
+        x2=d["sheets"],
+        x3=d["block"],
+        x4=d["row_label"],
+        x5=d["col_label"],
     )
 
 
 def by_values(ctx: Context, col: str, cr: ColumnReport, hyps: list[Hypothesis]) -> list[Hypothesis]:
-    cr.values = match_values(ctx.target, col, ctx.index)
+    cr.values = ctx.values(col)
     out = []
     for vm in cr.values:
         params = {**vm.params, "label": translate(vm.params["label"])} if "label" in vm.params else vm.params
         note = VALUE_NOTES.get(vm.method, "").format(**params)
-        src = _source_desc(vm)
+        dom = _dominant(vm)
+        src = _source_desc(dom)
+        ev = weigh(vm.seen, col, [dom["col_label"], dom["block"], dom["row_label"]], ctx.thresholds)
+        tail = ""
+        if ev.name_score:
+            tail += "; " + _("название совпадает с подписью источника")
+        if ev.weak:
+            tail += "; " + _("совпали в основном частые числа (0, 100 и т. п.) — источник может оказаться случайным")
         out.append(
             Hypothesis(
                 col,
                 src,
                 vm.method,
-                round(CONFIDENCE[vm.method] * vm.coverage, 3),
+                round(CONFIDENCE[vm.method] * vm.coverage * ev.factor, 3),
                 _("совпало {matched} из {total}", matched=vm.matched, total=vm.total)
                 + (f" ({note})" if note else "")
-                + f": {src}",
+                + f": {src}"
+                + tail,
                 params=dict(vm.params),
+                needs_confirmation=ev.weak,
                 matched=vm.matched,
                 total=vm.total,
             )

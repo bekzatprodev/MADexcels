@@ -12,7 +12,6 @@ from pathlib import Path
 import pandas as pd
 
 from ...config import DEFAULTS as TH
-from ...dictionary import PLUGINS
 from ...i18n import _
 from ...model import Scenario, Step, period_start
 from ...ops import registry
@@ -53,7 +52,7 @@ def _cost(op: str) -> float:
     if op in COST:
         return COST[op]
 
-    return PLUGINS[op].cost if op in PLUGINS else 1.5
+    return 1.5
 
 
 @dataclass

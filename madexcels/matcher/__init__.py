@@ -4,8 +4,10 @@ match_task — конвейер из именованных этапов:
 1. load_etalon     — эталон; столбцы, которые считаются формулой эталона, и итоговые строки
                      отделяются: в источниках ищется «урезанный» эталон;
 2. read_sources    — сырые файлы задачи (без исключённых) и индекс их ячеек;
-3. match_columns   — для каждого столбца гипотезы по способам из strategies.py
-                     (формула → значения → агрегат → вычисление → название) и выбор пользователя;
+   learn_synonyms  — подписи строк эталона, написанные в сырье иначе, — по совпадающим числам (synonyms.py);
+3. match_columns   — совпадения значений всех столбцов, согласование мест-источников для всех
+                     столбцов сразу (places.py), затем для каждого столбца гипотезы по способам
+                     из strategies.py (формула → значения → агрегат → вычисление → название) и выбор пользователя;
 4. add_formula_columns — столбцы, объяснённые только формулой эталона;
 5. find_labeled_rule   — общее правило «по подписям бюллетеня», если все столбцы найдены напрямую;
 6. finish_notes        — пути значений (flow) и заметки для человека.
@@ -28,9 +30,11 @@ from .decisions import apply_decision, hypothesis_key
 from .flow import attach_flows
 from .formulas import FormulaInfo, column_formulas
 from .names import label_universe
+from .places import resolve_places
 from .report import METHOD_TEXT, ColumnReport, MatchReport
 from .rules import labeled_rule
 from .strategies import Context, column_hypotheses
+from .synonyms import aliases, learn_synonyms
 from .target import TargetTable, load_target
 from .totals import TotalsSpec, detect_totals
 
@@ -49,7 +53,13 @@ def match_task(task: Task, root: str | Path, example_no: int = 0, thresholds: Th
         task, example_no, target, index, sources, {}, parsed=parsed, full_target=full, derived=derived, totals=totals
     )
     report.notes += notes
-    ctx = Context(target, index, list(sources), th, formulas, label_universe(index.frame))
+    report.synonyms, syn_notes, report.synonym_pairs = learn_synonyms(target, index, th)
+    report.notes += syn_notes
+    report.info += syn_notes
+    known = aliases()
+    for raw, label in report.synonyms.items():
+        known.setdefault(label, []).append(raw)
+    ctx = Context(target, index, list(sources), th, formulas, label_universe(index.frame), known)
     match_columns(report, ctx)
     add_formula_columns(report, formulas, derived)
     find_labeled_rule(report)
@@ -118,6 +128,10 @@ def read_sources(root: Path, ex: ExamplePair, excl: dict, th: Thresholds):
 
 def match_columns(report: MatchReport, ctx: Context) -> None:
     """Гипотезы для каждого столбца «урезанного» эталона; выбор пользователя ставит свою первой."""
+    best = {col: vms[0] for col in report.target.measures if (vms := ctx.values(col))}
+    notes = resolve_places(best)
+    report.notes += notes
+    report.info += notes
     for col in report.target.measures:
         cr, hyps = column_hypotheses(ctx, col)
         apply_decision(report.task, col, hyps, cr)
